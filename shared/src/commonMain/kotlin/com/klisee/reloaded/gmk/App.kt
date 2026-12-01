@@ -930,6 +930,23 @@ private fun DesktopOnboarding(
                                 Text(if (busy) t.importing else t.importZip)
                             }
 
+                            // Antes de abrir el selector. El paquete "Data" de Android no trae el
+                            // ejecutable, y desde la 1.9.3 el zip de PC lo lleva cifrado dentro.
+                            Row(verticalAlignment = Alignment.Top) {
+                                Icon(
+                                    Icons.Filled.Info,
+                                    contentDescription = null,
+                                    tint = scheme.onSurfaceVariant,
+                                    modifier = Modifier.size(15.dp).padding(top = 1.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    t.importZipNote,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = scheme.onSurfaceVariant,
+                                )
+                            }
+
                             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.6f))
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1316,6 +1333,37 @@ private fun OnboardingInstall(
             Spacer(Modifier.width(9.dp))
             Text(if (busy) t.importing else t.importZip)
         }
+
+        // Antes de abrir el selector: qué zip hay que elegir. El paquete "Data" de Android no
+        // trae el ejecutable, y desde la 1.9.3 el de PC lo lleva cifrado dentro.
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = scheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, scheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.Info,
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        t.importZipNoteTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Text(
+                    t.importZipNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
@@ -1511,7 +1559,16 @@ private fun HomeScreen(
         loadingPost = false
     }
 
+    // Aviso previo: el paquete "Data" de Android no trae el ejecutable y desde la 1.9.3 el zip
+    // de PC lo lleva cifrado dentro, asi que conviene decir cual hay que elegir antes de abrir
+    // el selector, no despues con un error.
+    var showImportNote by remember { mutableStateOf(false) }
+
     fun importGame() {
+        showImportNote = true
+    }
+
+    fun pickZipNow() {
         onPickZip { file ->
             if (file == null) return@onPickZip
             val hadGame = status is GameStatus.Ready
@@ -1941,6 +1998,24 @@ private fun HomeScreen(
                 }
             }
             ImportPanel(busy = busy, progress = progress, lines = installLog)
+
+            if (showImportNote) {
+                val t = LocalLauncherStrings.current
+                AlertDialog(
+                    onDismissRequest = { showImportNote = false },
+                    title = { Text(t.importZipNoteTitle) },
+                    text = { Text(t.importZipNote) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showImportNote = false
+                            pickZipNow()
+                        }) { Text(t.importZip) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showImportNote = false }) { Text(t.back) }
+                    },
+                )
+            }
         }
     }
 }
