@@ -1,5 +1,6 @@
 package com.klisee.reloaded.gmk
 
+import com.klisee.reloaded.gmk.carrier.CarrierReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
@@ -548,10 +549,16 @@ class GameRepository(private val root: File) {
 
             normalizeStaging(staging, say)
 
+            // Desde la 1.9.3 el lanzador oficial de Windows lleva el ejecutable de GameMaker
+            // cifrado dentro (OGMK-A3). Si es el caso, se desempaqueta aqui para que el resto
+            // del importador lo trate como un juego normal.
+            CarrierReader.unpackInto(staging, say)
+
             val exe = findExe(staging)
                 ?: throw IOException(
                     "El zip no trae el .exe en la carpeta del juego. " +
-                        "Contenido: ${staging.list()?.take(10)?.joinToString(", ").orEmpty()}",
+                        "Contenido: ${staging.list()?.take(10)?.joinToString(", ").orEmpty()} " +
+                        "Recuerda que el paquete «Data» de Android no incluye el juego: usa el zip de PC.",
                 )
             val data = File(staging, "data")
             if (!data.isDirectory) error("El zip no trae la carpeta data/ junto al ejecutable (${exe.name}).")
