@@ -473,21 +473,33 @@ pub(crate) fn set_view(r: &mut RendererImpl, src_x: i32,         src_y: i32,    
 }
 
 pub(crate) fn set_crt(r: &mut RendererImpl, settings: Option<crate::render::CrtSettings>) {
-        // TODO(wgpu): falta el shader de post-proceso del CRT (curvatura, scanlines, máscara,
-        // aberración, viñeta, ruido...). Se guardan los ajustes para que `present` pueda aplicarlos
-        // en cuanto exista. Ojo: OpenGL descarta los ajustes si su efecto no compiló; cuando el
-        // shader esté, hay que replicar esa condición y no aplicar nada si no se pudo crear.
         with_state_mut(r, |s| s.crt_settings = settings);
+        r.refresh_post_pipeline();
 }
 
 pub(crate) fn set_gb(r: &mut RendererImpl, settings: Option<crate::render::GbSettings>) {
-        // TODO(wgpu): falta el shader de paleta Game Boy y su dithering. Además, OpenGL solo acepta
-        // los ajustes si el efecto CRT existe (`gb_settings = if self.crt.is_some()`); replicarlo
-        // cuando el shader esté implementado.
         with_state_mut(r, |s| s.gb_settings = settings);
+        r.refresh_post_pipeline();
 }
 
 pub(crate) fn set_gb_inverted(r: &mut RendererImpl, inverted: bool) {
-        // TODO(wgpu): lo aplica el shader de Game Boy, que aún no existe.
         with_state_mut(r, |s| s.gb_inverted = inverted);
+}
+
+/// Ajustes del post-proceso vigentes, o `None` si no hay ningún efecto que aplicar.
+///
+/// Se consulta en cada volcado del lienzo: `None` deja el blit normal (una sola pasada) y
+/// `Some` activa el pase de CRT/Game Boy.
+pub(crate) fn post_uniform(r: &RendererImpl, width: f32, height: f32) -> Option<super::post::PostUniform> {
+    with_state(r, |s| {
+        if s.crt_settings.is_none() && s.gb_settings.is_none() {
+            return None
+        }
+        let uniform = super::post::PostUniform::new(s.crt_settings, s.gb_settings, s.gb_inverted, width, height);
+        if uniform.is_neutral() {
+            None
+        } else {
+            Some(uniform)
+        }
+    })
 }

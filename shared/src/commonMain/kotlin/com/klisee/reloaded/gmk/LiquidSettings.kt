@@ -208,7 +208,7 @@ fun LiquidSettingsScreen(
                     LiquidStat("Instalado", installed?.let { formatDate(it.installedAt) } ?: "—", Modifier.weight(1f))
                 }
                 HorizontalDivider(modifier = Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                LiquidRow(Icons.Filled.Build, "Gestionar mods", "Activa o desactiva los mods instalados", onClick = onMods)
+                LiquidRow(Icons.Filled.Build, "Shaders", "Activa o desactiva los shaders instalados", onClick = onMods)
                 HorizontalDivider(modifier = Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                 LiquidRow(
                     Icons.Filled.Save,

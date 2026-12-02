@@ -64,6 +64,16 @@ pub(crate) fn present(r: &mut RendererImpl, window_width: u32, window_height: u3
         // Ojo: el frame vacío solo significa "no hay escena nueva". Los overlays (controles
         // táctiles y HUD) siguen teniendo que dibujarse sobre el lienzo que se conserva; si se
         // sale aquí, el menú de pausa se queda sin controles.
+        // Servidor web: se publica el lienzo ANTES de decidir si hay frame nuevo. El lienzo
+        // conserva lo último dibujado, así que aunque el motor no repinte (juego en pausa o
+        // ventana sin foco) el navegador sigue viendo la imagen correcta en vez de quedarse negro.
+        // Copiar la GPU a la CPU es caro: se limita a 20 fps, que basta para que se vea fluido
+        // en el navegador sin robar tiempo al juego.
+        if crate::web::wants_frame() {
+            let canvas = r.canvas_rgba();
+            crate::web::publish_canvas(canvas);
+        }
+
         let empty_frame = r.frame.prepared.is_empty() && r.frame.clears.is_empty();
         #[cfg(target_os = "android")]
         let overlays_pending = !UI_QUADS.with(|cell| cell.borrow().is_empty())

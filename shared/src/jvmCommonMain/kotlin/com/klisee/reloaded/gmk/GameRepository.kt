@@ -150,35 +150,6 @@ class GameRepository(private val root: File) {
         entry.manifest.writeText(lines.joinToString("\n") + "\n")
     }
 
-    fun importMod(zip: File): Result<String> = runCatching {
-        val mods = File(gameDir, "mods").apply { mkdirs() }
-        val staging = File(root, "mod.staging").apply { deleteRecursively(); mkdirs() }
-        java.util.zip.ZipInputStream(zip.inputStream().buffered()).use { input ->
-            var entry = input.nextEntry
-            while (entry != null) {
-                val name = entry.name.replace('\\', '/')
-                if (name.startsWith("/") || name.split('/').any { it == ".." }) error("El zip trae una ruta no permitida.")
-                val target = File(staging, name)
-                if (entry.isDirectory) target.mkdirs() else {
-                    target.parentFile?.mkdirs()
-                    target.outputStream().use { input.copyTo(it) }
-                }
-                input.closeEntry()
-                entry = input.nextEntry
-            }
-        }
-        val rootDir = if (File(staging, "mod.ini").isFile) staging else staging.listFiles().orEmpty()
-            .filter { it.isDirectory && File(it, "mod.ini").isFile }.singleOrNull()
-            ?: error("El zip debe contener un mod.ini.")
-        val id = (if (rootDir == staging) zip.nameWithoutExtension else rootDir.name)
-            .replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "mod" }
-        val destination = File(mods, id)
-        destination.deleteRecursively()
-        rootDir.copyRecursively(destination, overwrite = true)
-        staging.deleteRecursively()
-        id
-    }
-
     fun saveSlots(): List<SaveSlot> {
         val folder = File(gameDir, "data/partidas")
         val pattern = Regex("^reloaded(\\d+)\\.[a-z]+$", RegexOption.IGNORE_CASE)

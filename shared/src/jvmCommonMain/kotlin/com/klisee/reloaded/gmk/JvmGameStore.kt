@@ -66,9 +66,6 @@ class JvmGameStore(private val delegate: GameRepository) : GameStore {
 
     override fun setModsEnabled(enabled: Boolean) = delegate.setModsEnabled(enabled)
 
-    override fun importMod(file: PickedFile): Result<String> =
-        delegate.importMod(file.requireJvmFile())
-
     override fun setModEnabled(entry: ModEntry, enabled: Boolean) {
         val current = delegate.mods().firstOrNull { it.id == entry.id } ?: return
         delegate.setModEnabled(current, enabled)

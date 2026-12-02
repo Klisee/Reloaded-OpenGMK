@@ -667,6 +667,7 @@ dependencies = [
  "libc",
  "libffi",
  "lzzzz",
+ "naga",
  "ndk-context",
  "phf",
  "ramen",

@@ -4,6 +4,7 @@ impl RendererTrait for RendererImpl {
     fn max_texture_size(&self) -> u32 { trait_state::max_texture_size(self) }
     fn debug_info(&self) -> crate::render::DebugInfo { trait_state::debug_info(self) }
     fn owns_surface(&self) -> bool { true }
+    fn canvas_rgba(&mut self) -> Option<(u32, u32, Vec<u8>)> { self.read_canvas_rgba() }
     fn push_atlases(&mut self, atl: AtlasBuilderAny) -> Result<(), String> { trait_textures::push_atlases(self, atl) }
     fn upload_sprite( &mut self, data: Box<[u8]>, width: i32, height: i32, origin_x: i32, origin_y: i32, ) -> Result<AtlasRef, String> { trait_textures::upload_sprite(self, data, width, height, origin_x, origin_y) }
     fn duplicate_sprite(&mut self, atlas_ref: AtlasRef) -> Result<AtlasRef, String> { trait_textures::duplicate_sprite(self, atlas_ref) }

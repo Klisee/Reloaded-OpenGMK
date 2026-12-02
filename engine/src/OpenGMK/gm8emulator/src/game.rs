@@ -1256,12 +1256,7 @@ impl Game {
             .into_iter()
             .map(|t| {
                 t.map(|b| {
-                    let fixed = crate::mods::script_override(&b.name.to_string());
-                    let source: &[u8] = match &fixed {
-                        Some(text) => text.as_bytes(),
-                        None => &b.source.0,
-                    };
-                    let compiled = match compiler.compile(source) {
+                    let compiled = match compiler.compile(&b.source.0) {
                         Ok(s) => s,
                         Err(e) => return Err(format!("Compiler error in script {}: {}", b.name, e)),
                     };
@@ -6487,7 +6482,15 @@ impl Game {
                 // While Android has no surface (app in the background) do not accumulate wall time:
                 // otherwise the game would fast-forward to catch up when the window comes back.
                 #[cfg(target_os = "android")]
-                if !crate::render::opengl::egl::has_surface() {
+                let has_surface = if self.renderer.owns_surface() {
+                    // wgpu es dueño de su propia surface: no hay EGL, así que la ventana viva es
+                    // lo que indica si la app está en primer plano.
+                    !ramen::platform::android::live_native_window().is_null()
+                } else {
+                    crate::render::opengl::egl::has_surface()
+                };
+                #[cfg(target_os = "android")]
+                if !has_surface {
                     step_clock = now;
                     accumulator = Duration::ZERO;
                     std::thread::sleep(Duration::from_millis(16));

@@ -99,7 +99,6 @@ interface GameStore {
     fun modsEnabled(): Boolean
     fun mods(): List<ModEntry>
     fun setModsEnabled(enabled: Boolean)
-    fun importMod(file: PickedFile): Result<String>
     fun setModEnabled(entry: ModEntry, enabled: Boolean)
     fun logText(): String
 }

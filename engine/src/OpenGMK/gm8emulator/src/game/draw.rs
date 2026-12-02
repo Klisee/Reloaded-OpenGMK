@@ -560,7 +560,7 @@ impl Game {
         self.draw_string(
             Real::from(f64::from(x1 + x2) * 0.5),
             Real::from(f64::from(y1) + 4.0),
-            gml::String::from("Mods"),
+            gml::String::from("Shaders"),
             None,
             None,
             Real::from(1.0),
@@ -617,7 +617,7 @@ impl Game {
         self.draw_string(
             Real::from(center),
             Real::from(f64::from(y1) + 5.0),
-            gml::String::from("Mods"),
+            gml::String::from("Shaders"),
             None,
             None,
             Real::from(1.0),
@@ -665,7 +665,7 @@ impl Game {
             self.draw_string(
                 Real::from(center),
                 Real::from(f64::from(y1) + 40.0),
-                gml::String::from("Sin mods activos"),
+                gml::String::from("Sin shaders activos"),
                 None,
                 None,
                 Real::from(1.0),

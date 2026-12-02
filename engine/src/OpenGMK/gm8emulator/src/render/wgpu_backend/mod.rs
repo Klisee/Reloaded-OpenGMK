@@ -9,6 +9,7 @@
 mod atlas;
 mod draw;
 mod pipeline;
+mod post;
 #[cfg(test)]
 mod tests;
 
@@ -217,6 +218,10 @@ struct BlitPipeline {
     pipeline: wgpu::RenderPipeline,
     uniform_buffer: wgpu::Buffer,
     uniform_group: wgpu::BindGroup,
+    /// Layout del grupo de uniforms, para reutilizarlo en el pase de post-proceso.
+    uniform_group_layout: wgpu::BindGroupLayout,
+    /// Layout del grupo de textura, que el post-proceso comparte.
+    pipeline_layout: wgpu::PipelineLayout,
     texture_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
 }
@@ -361,7 +366,15 @@ fn fs(input: VsOut) -> @location(0) vec4<f32> {
             ..Default::default()
         });
 
-        Self { pipeline, uniform_buffer, uniform_group, texture_layout, sampler }
+        Self {
+            pipeline,
+            uniform_buffer,
+            uniform_group,
+            uniform_group_layout: uniform_layout,
+            pipeline_layout: layout,
+            texture_layout,
+            sampler,
+        }
     }
 }
 
@@ -591,6 +604,12 @@ pub struct RendererImpl {
     canvas: Option<Canvas>,
     /// Pipeline del volcado del lienzo a la surface.
     blit: BlitPipeline,
+    /// Pipeline del post-proceso (CRT/Game Boy), creado solo cuando hay un efecto activo.
+    post: Option<wgpu::RenderPipeline>,
+    /// Uniforms del post-proceso y su grupo, reutilizados entre frames.
+    post_uniform: wgpu::Buffer,
+    post_group: wgpu::BindGroup,
+    post_uniform_layout: wgpu::BindGroupLayout,
     /// Pipeline del overlay de depuración (píxeles de ventana).
     ui: UiPipeline,
     /// Id de la textura con el arte de los controles táctiles, una vez cargada.
@@ -798,6 +817,49 @@ impl RendererImpl {
         let fb_size = (config.width, config.height);
 
         let blit = BlitPipeline::new(&device, format);
+        // El pase de post-proceso solo necesita su uniform: textura y muestreador los comparte con
+        // el blit, y el pipeline se crea a demanda (ver refresh_post_pipeline).
+        let post_uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("gm8emulator post uniform"),
+            size: std::mem::size_of::<post::PostUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let post_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("gm8emulator post uniform layout"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    // El rectangulo del blit lo lee el vertex shader.
+                    visibility: wgpu::ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    // Los ajustes del efecto los lee el fragment shader.
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+            ],
+        });
+        let post_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("gm8emulator post group"),
+            layout: &post_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: blit.uniform_buffer.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: post_uniform.as_entire_binding() },
+            ],
+        });
         let ui = UiPipeline::new(&device, format);
         let ui_uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("gm8emulator ui uniform"),
@@ -849,6 +911,10 @@ impl RendererImpl {
             primitive_3d: PrimitiveBuilder::new(Default::default(), PrimitiveType::PointList, false),
             canvas: None,
             blit,
+            post: None,
+            post_uniform,
+            post_group,
+            post_uniform_layout: post_layout,
             ui,
             touch_skin: None,
             touch_labels: None,
@@ -862,6 +928,26 @@ impl RendererImpl {
             adapter_driver,
             adapter_api,
         })
+    }
+
+    /// Crea el pipeline del post-proceso si hay un efecto activo y aún no existe.
+    ///
+    /// Se crea a demanda -y no en el constructor- para no pagar la compilacion del shader cuando
+    /// el jugador no usa ningun efecto, que es lo habitual.
+    fn refresh_post_pipeline(&mut self) {
+        if self.post.is_some() {
+            return
+        }
+        let Some(uniform) = trait_state::post_uniform(self, self.config.width as f32, self.config.height as f32) else {
+            return
+        };
+        let _ = uniform;
+        let layout = self.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("gm8emulator post layout"),
+            bind_group_layouts: &[Some(&self.post_uniform_layout), Some(&self.blit.texture_layout)],
+            immediate_size: 0,
+        });
+        self.post = Some(post::create_pipeline(&self.device, self.config.format, &layout));
     }
 
     /// Crea (o recrea, si cambió de tamaño) el lienzo a resolución del juego.
@@ -899,30 +985,22 @@ impl RendererImpl {
         self.canvas = Some(Canvas { texture, view, bind_group, width, height, format: self.config.format });
     }
 
-    /// Saves the canvas as a PNG when `OPENGMK_WGPU_DUMP` has a path, to compare against the
-    /// OpenGL backend without depending on screen capture. Runs every 60 frames so it does not
-    /// fill the disk.
-    fn dump_canvas(&mut self) {
-        let Some(path) = std::env::var_os("OPENGMK_WGPU_DUMP") else { return };
-        static COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if n % 60 != 0 {
-            return;
-        }
-        let Some(canvas) = self.canvas.as_ref() else { return };
+    /// Copies the canvas to a CPU buffer as RGBA. Shared by the PNG dump and the local web server.
+    fn read_canvas_rgba(&self) -> Option<(u32, u32, Vec<u8>)> {
+        let canvas = self.canvas.as_ref()?;
         let (width, height) = (canvas.width, canvas.height);
         let unpadded = (width * 4) as usize;
         let padded = unpadded.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as usize)
             * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as usize;
         let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("gm8emulator canvas dump"),
+            label: Some("gm8emulator canvas read"),
             size: (padded * height as usize) as u64,
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
         let mut encoder = self
             .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("gm8emulator canvas dump") });
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("gm8emulator canvas read") });
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
                 texture: &canvas.texture,
@@ -949,9 +1027,9 @@ impl RendererImpl {
         });
         let _ = self.device.poll(wgpu::PollType::Wait { submission_index: None, timeout: None });
         if !rx.recv().map(|result| result.is_ok()).unwrap_or(false) {
-            return;
+            return None;
         }
-        let Ok(view) = slice.get_mapped_range() else { return };
+        let view = slice.get_mapped_range().ok()?;
         let data: &[u8] = &view;
         let mut rgba = Vec::with_capacity(unpadded * height as usize);
         for row in 0..height as usize {
@@ -968,6 +1046,20 @@ impl RendererImpl {
         }
         drop(view);
         buffer.unmap();
+        Some((width, height, rgba))
+    }
+
+    /// Saves the canvas as a PNG when `OPENGMK_WGPU_DUMP` has a path, to compare against the
+    /// OpenGL backend without depending on screen capture. Runs every 60 frames so it does not
+    /// fill the disk.
+    fn dump_canvas(&mut self) {
+        let Some(path) = std::env::var_os("OPENGMK_WGPU_DUMP") else { return };
+        static COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if n % 60 != 0 {
+            return;
+        }
+        let Some((width, height, rgba)) = self.read_canvas_rgba() else { return };
         if let Some(image) = image::RgbaImage::from_raw(width, height, rgba) {
             let file = format!("{}-{n}.png", path.to_string_lossy());
             let _ = image.save(&file);
@@ -978,6 +1070,11 @@ impl RendererImpl {
     /// Vuelca el lienzo a la surface: negro en toda la ventana (letterbox) y el lienzo escalado
     /// con nearest en su rectángulo, igual que el `glClear` + `glBlitFramebuffer` de OpenGL.
     fn blit_canvas(&mut self, target: &wgpu::TextureView, game: (f32, f32, f32, f32)) {
+        // Los ajustes llegan antes de que exista este renderer (mods::prepare corre al arrancar),
+        // asi que el pipeline puede faltar todavia en el primer frame.
+        if self.post.is_none() {
+            self.refresh_post_pipeline();
+        }
         let (Some(canvas), window_width, window_height) =
             (self.canvas.as_ref(), self.config.width as f32, self.config.height as f32)
         else {
@@ -1028,8 +1125,20 @@ impl RendererImpl {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            pass.set_pipeline(&self.blit.pipeline);
-            pass.set_bind_group(0, &self.blit.uniform_group, &[]);
+            // Con un efecto CRT/Game Boy activo se usa el pase de post-proceso; si no, el blit
+            // normal. Ambos dibujan el mismo quad, asi que no hace falta una textura intermedia.
+            let effect = trait_state::post_uniform(self, width, height);
+            match (&self.post, effect) {
+                (Some(pipeline), Some(uniform)) => {
+                    self.queue.write_buffer(&self.post_uniform, 0, bytemuck::cast_slice(&[uniform]));
+                    pass.set_pipeline(pipeline);
+                    pass.set_bind_group(0, &self.post_group, &[]);
+                },
+                _ => {
+                    pass.set_pipeline(&self.blit.pipeline);
+                    pass.set_bind_group(0, &self.blit.uniform_group, &[]);
+                },
+            }
             pass.set_bind_group(1, &canvas.bind_group, &[]);
             pass.draw(0..6, 0..1);
         }

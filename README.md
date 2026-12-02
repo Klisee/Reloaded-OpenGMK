@@ -38,7 +38,7 @@ Windows ni usa Wine: ejecuta el juego original sobre **OpenGMK**, una reimplemen
 del motor de Game Maker 8.
 
 La app aporta lo que rodea al juego: importar el `.zip`, lanzarlo, controles táctiles, ajustes,
-gestión de partidas, mods y logs. El juego y sus archivos no se modifican.
+gestión de partidas, shaders y logs. El juego y sus archivos no se modifican.
 
 ## Plataformas
 
@@ -66,7 +66,7 @@ actualización y se perderían los datos privados.
 - Controles táctiles por perfil, con editor de posición, tamaño, visibilidad y sprites.
 - Mandos físicos y reasignación de controles.
 - Gestión de partidas: importar, exportar, borrar y mover entre ranuras.
-- Mods y paquetes de controles.
+- Shaders (CRT y Game Boy) y paquetes de controles.
 - Ajustes de vídeo, frames, tema y apariencia.
 - Logs compartibles desde la propia app.
 - Interfaz compartida con Compose Multiplatform y temas Material You y Liquid Glass.

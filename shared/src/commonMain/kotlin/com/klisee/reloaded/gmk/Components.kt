@@ -104,7 +104,7 @@ import androidx.compose.ui.unit.dp
 enum class AppTab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     Home("Inicio", Icons.Outlined.Home, Icons.Filled.Home),
     Saves("Partidas", Icons.Outlined.Save, Icons.Filled.Save),
-    Mods("Mods", Icons.Outlined.Build, Icons.Filled.Build),
+    Mods("Shaders", Icons.Outlined.Build, Icons.Filled.Build),
     Logs("Logs", Icons.Outlined.Description, Icons.Filled.Description),
     Settings("Ajustes", Icons.Outlined.Settings, Icons.Filled.Settings),
 }
