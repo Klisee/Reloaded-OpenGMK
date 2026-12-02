@@ -158,7 +158,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 if (!network) requestNetwork.launch(Manifest.permission.INTERNET)
                 repo.prepare()
-                EngineConfig.copyAssets(filesDir, assets)
+                EngineConfig.copyAssets(filesDir, assets, settings.touchAppearance.design == TouchDesign.TRANSPARENT)
             }
             val fontFamily = FontFamily(
                 Font(R.font.google_sans_flex, FontWeight.Normal),
@@ -200,7 +200,8 @@ class MainActivity : ComponentActivity() {
                         connectedPads().isNotEmpty(),
                         runCatching { windowManager.defaultDisplay.refreshRate }.getOrDefault(60f),
                     )
-                    EngineConfig.copyAssets(filesDir, assets)
+                    // Después de write: copyAssets repone los sprites originales y luego aplica el diseño elegido.
+                    EngineConfig.copyAssets(filesDir, assets, settings.touchAppearance.design == TouchDesign.TRANSPARENT)
                     startActivity(android.content.Intent(this, GameActivity::class.java))
                 },
                 onOpenUrl = { url ->

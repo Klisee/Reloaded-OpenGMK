@@ -138,7 +138,11 @@ object EngineConfig {
         }
     }
 
-    fun copyAssets(root: File, assets: AssetManager) {
+    /**
+     * Copia los sprites y recursos de la app junto al juego. Los sprites del diseño elegido se aplican al
+     * final: esta función repone los originales, así que si el diseño se aplicara antes se perdería.
+     */
+    fun copyAssets(root: File, assets: AssetManager, transparent: Boolean = false) {
         root.mkdirs()
         val names = runCatching { assets.list("")?.toList() }.getOrNull().orEmpty()
         for (name in names) {
@@ -149,6 +153,7 @@ object EngineConfig {
                 }
             }
         }
+        applyTouchSkin(root, assets, transparent)
         installBuiltInShaders(root, assets)
         val soundfont = File(root, "soundfont.sf2")
         if (soundfont.isFile) {
