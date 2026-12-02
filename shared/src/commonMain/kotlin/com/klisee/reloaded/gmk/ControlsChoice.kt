@@ -144,7 +144,7 @@ private fun ControlsCard(
 }
 
 @Composable
-private fun SelectionMark(selected: Boolean) {
+internal fun SelectionMark(selected: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val fill by animateColorAsState(if (selected) scheme.primary else Color.Transparent, tween(180), label = "mark-fill")
     val edge by animateColorAsState(if (selected) scheme.primary else scheme.outline, tween(180), label = "mark-edge")

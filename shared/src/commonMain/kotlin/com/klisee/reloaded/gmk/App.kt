@@ -155,7 +155,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-private enum class Pushed { About, Saves, Mods, Touch, TouchEditor, TouchAppearance, TouchAssets, Fps, Language, Controls, Updates }
+private enum class Pushed { About, Saves, Mods, Touch, TouchEditor, TouchAppearance, TouchAssets, Fps, Language, Appearance, Graphics, Controls, Updates }
 
 @Composable
 fun App(
@@ -214,6 +214,7 @@ fun App(
             if (pushed != null) {
                 pushed = when (pushed) {
                     Pushed.TouchEditor, Pushed.TouchAppearance, Pushed.TouchAssets -> Pushed.Touch
+                Pushed.Fps -> Pushed.Graphics
                     else -> null
                 }
             } else {
@@ -337,8 +338,31 @@ fun App(
                     onPickZip = onPickZip,
                     onBack = { pushed = Pushed.Touch },
                 )
-                Pushed.Fps -> FpsScreen(settings = settings, refreshRate = refreshRate, onBack = { pushed = null })
+                Pushed.Fps -> FpsScreen(settings = settings, refreshRate = refreshRate, onBack = { pushed = Pushed.Graphics })
                 Pushed.Language -> LanguageScreen(repo = repo, settings = settings, onBack = { pushed = null })
+                Pushed.Appearance -> AppearanceScreen(
+                    theme = theme,
+                    onThemeChange = {
+                        settings.theme = it
+                        theme = it
+                        revision++
+                    },
+                    darkMode = darkMode,
+                    onDarkModeChange = {
+                        settings.darkMode = it
+                        darkMode = it
+                        onDarkModeChanged?.invoke(it)
+                        revision++
+                    },
+                    desktop = desktopUi,
+                    onBack = { pushed = null },
+                )
+                Pushed.Graphics -> GraphicsScreen(
+                    settings = settings,
+                    desktop = desktopUi,
+                    onFps = { pushed = Pushed.Fps },
+                    onBack = { pushed = null },
+                )
                 Pushed.Controls -> ControlsScreen(settings = settings, pads = connectedPads, onBack = { pushed = null })
                 Pushed.Updates -> if (updateManager != null) {
                     com.klisee.reloaded.gmk.update.UpdatesScreen(
@@ -403,6 +427,8 @@ fun App(
                     onControls = { pushed = Pushed.Controls },
                     onFps = { pushed = Pushed.Fps },
                     onLanguage = { pushed = Pushed.Language },
+                    onAppearance = { pushed = Pushed.Appearance },
+                    onGraphics = { pushed = Pushed.Graphics },
                     onUpdates = if (updateManager != null) ({ pushed = Pushed.Updates }) else null,
                     appVersion = appVersion,
                     theme = theme,
@@ -512,13 +538,13 @@ private fun Onboarding(
     var step by remember { mutableStateOf(0) }
     var language by remember { mutableStateOf(settings.language) }
     var showLanguage by remember { mutableStateOf(false) }
+    var keepScreenOn by remember { mutableStateOf(settings.keepScreenOn) }
     var darkTheme by remember(theme) { mutableStateOf(theme != "light") }
     var post by remember { mutableStateOf<BlogPost?>(null) }
     var status by remember { mutableStateOf(repo.status()) }
     var busy by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0) }
     var log by remember { mutableStateOf(emptyList<String>()) }
-    var keepScreenOn by remember { mutableStateOf(settings.keepScreenOn) }
     var touchControls by remember { mutableStateOf(settings.touchAppearance.controls) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { post = latestBlogPost().getOrNull() }
@@ -2815,6 +2841,8 @@ private fun SettingsScreen(
     onControls: () -> Unit,
     onFps: () -> Unit,
     onLanguage: () -> Unit,
+    onAppearance: () -> Unit,
+    onGraphics: () -> Unit,
     onUpdates: (() -> Unit)? = null,
     appVersion: String,
     theme: String,
@@ -2845,6 +2873,8 @@ private fun SettingsScreen(
             onControls = onControls,
             onFps = onFps,
             onLanguage = onLanguage,
+            onAppearance = onAppearance,
+            onGraphics = onGraphics,
             onUpdates = onUpdates,
             onChanged = onChanged,
         )
@@ -2862,6 +2892,8 @@ private fun SettingsScreen(
             onControls = onControls,
             onFps = onFps,
             onLanguage = onLanguage,
+            onAppearance = onAppearance,
+            onGraphics = onGraphics,
             onUpdates = onUpdates,
             appVersion = appVersion,
             theme = theme,
@@ -2964,6 +2996,8 @@ private fun MaterialSettingsScreen(
     onControls: () -> Unit,
     onFps: () -> Unit,
     onLanguage: () -> Unit,
+    onAppearance: () -> Unit,
+    onGraphics: () -> Unit,
     onUpdates: (() -> Unit)? = null,
     appVersion: String,
     theme: String,
@@ -2980,10 +3014,6 @@ private fun MaterialSettingsScreen(
     var language by remember { mutableStateOf(settings.language) }
     var darkTheme by remember(theme) { mutableStateOf(theme != "light") }
     var confirmingDelete by remember { mutableStateOf(false) }
-    var keepAspect by remember { mutableStateOf(settings.keepAspect) }
-    var renderer by remember { mutableStateOf(settings.renderer) }
-    var showRenderer by remember { mutableStateOf(false) }
-    var keepScreenOn by remember { mutableStateOf(settings.keepScreenOn) }
     var updateFound by remember { mutableStateOf<UpdateRelease?>(null) }
     var checkingUpdate by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -3151,111 +3181,19 @@ private fun MaterialSettingsScreen(
                                 }
                             }
                             1 -> {
-                                PcSettingsCard(tr("Tema", "Theme", "Tema")) {
-                                    PcSettingRow(
-                                        Icons.Filled.DarkMode,
-                                        tr("Modo oscuro", "Dark mode", "Modo escuro"),
-                                        when (darkMode) {
-                                            "dark" -> tr("Siempre oscuro", "Always dark", "Sempre escuro")
-                                            "light" -> tr("Siempre claro", "Always light", "Sempre claro")
-                                            else -> tr("Sigue al sistema", "Follows the system", "Segue o sistema")
-                                        },
-                                        trailing = {
-                                            RadioButton(selected = darkMode == "auto", onClick = null)
-                                        },
-                                        onClick = { onDarkModeChange("auto") },
-                                    )
-                                    PcSettingsDivider()
-                                    PcSettingRow(
-                                        Icons.Filled.LightMode,
-                                        tr("Modo claro forzado", "Force light mode", "Forçar modo claro"),
-                                        tr("Útil si el sistema no informa el tema", "Useful if the system doesn't report the theme", "Útil se o sistema não informar o tema"),
-                                        trailing = {
-                                            RadioButton(selected = darkMode == "light", onClick = null)
-                                        },
-                                        onClick = { onDarkModeChange("light") },
-                                    )
-                                    PcSettingsDivider()
-                                    PcSettingRow(
-                                        Icons.Filled.DarkMode,
-                                        tr("Modo oscuro forzado", "Force dark mode", "Forçar modo escuro"),
-                                        tr("Negro y azul, como Windows 11", "Black and blue, like Windows 11", "Preto e azul, como o Windows 11"),
-                                        trailing = {
-                                            RadioButton(selected = darkMode == "dark", onClick = null)
-                                        },
-                                        onClick = { onDarkModeChange("dark") },
-                                    )
-                                }
-                                PcSettingsCard(tr("Estilo visual", "Visual style", "Estilo visual")) {
+                                PcSettingsCard(tr("Aspecto", "Look", "Aspecto")) {
                                     PcSettingRow(
                                         Icons.Filled.Palette,
-                                        "Material You",
-                                        tr("Adaptado a los colores del sistema", "Adapted to the system colors", "Adaptado às cores do sistema"),
-                                        trailing = { RadioButton(selected = theme == "material", onClick = null) },
-                                        onClick = { onThemeChange("material") },
+                                        tr("Apariencia", "Appearance", "Aparência"),
+                                        tr("Tema claro u oscuro y estilo visual", "Light or dark theme and visual style", "Tema claro ou escuro e estilo visual"),
+                                        onClick = onAppearance,
                                     )
                                     PcSettingsDivider()
-                                    PcSettingRow(
-                                        Icons.Filled.Palette,
-                                        "Liquid Glass",
-                                        tr("Cristal translúcido, reflejos y fondo degradado", "Translucent glass, reflections and gradient background", "Vidro translúcido, reflexos e fundo em degradê"),
-                                        trailing = { RadioButton(selected = theme == "liquid", onClick = null) },
-                                        onClick = { onThemeChange("liquid") },
-                                    )
-                                }
-                                PcSettingsCard(tr("Resolución", "Resolution", "Resolução")) {
-                                    PcSettingRow(
-                                        Icons.Filled.Fullscreen,
-                                        tr("Rellenar la pantalla", "Fill the screen", "Preencher a tela"),
-                                        tr("La imagen ocupa toda la ventana", "The image fills the whole window", "A imagem ocupa toda a janela"),
-                                        trailing = { RadioButton(selected = !keepAspect, onClick = null) },
-                                        onClick = {
-                                            keepAspect = false
-                                            settings.keepAspect = false
-                                        },
-                                    )
-                                    PcSettingsDivider()
-                                    PcSettingRow(
-                                        Icons.Filled.AspectRatio,
-                                        tr("Mantener proporción", "Keep aspect ratio", "Manter proporção"),
-                                        tr("Aspecto clásico con bandas oscuras", "Classic look with dark bars", "Aparência clássica com faixas escuras"),
-                                        trailing = { RadioButton(selected = keepAspect, onClick = null) },
-                                        onClick = {
-                                            keepAspect = true
-                                            settings.keepAspect = true
-                                        },
-                                    )
-                                }
-                                PcSettingsCard(tr("Gráficos", "Graphics", "Gráficos")) {
                                     PcSettingRow(
                                         Icons.Filled.Memory,
-                                        tr("Renderizador", "Renderer", "Renderizador"),
-                                        when (renderer) {
-                                            "opengl" -> tr("OpenGL, forzado", "OpenGL, forced", "OpenGL, forçado")
-                                            "dx12" -> "DirectX 12 (wgpu)"
-                                            "vulkan" -> "Vulkan (wgpu)"
-                                            "gl" -> tr("OpenGL por wgpu", "OpenGL via wgpu", "OpenGL via wgpu")
-                                            "wgpu" -> tr("wgpu, automático", "wgpu, automatic", "wgpu, automático")
-                                            else -> tr("Automático (OpenGL)", "Automatic (OpenGL)", "Automático (OpenGL)")
-                                        },
-                                        onClick = { showRenderer = true },
-                                    )
-                                }
-                                PcSettingsCard(tr("Pantalla", "Display", "Tela")) {
-                                    PcSettingRow(
-                                        Icons.Filled.LightMode,
-                                        tr("Mantener la pantalla encendida", "Keep the screen on", "Manter a tela ligada"),
-                                        tr("Evita que se bloquee mientras juegas", "Prevents it from locking while you play", "Evita que bloqueie enquanto você joga"),
-                                        trailing = {
-                                            Switch(checked = keepScreenOn, onCheckedChange = {
-                                                keepScreenOn = it
-                                                settings.keepScreenOn = it
-                                            })
-                                        },
-                                        onClick = {
-                                            keepScreenOn = !keepScreenOn
-                                            settings.keepScreenOn = keepScreenOn
-                                        },
+                                        tr("Gráficos", "Graphics", "Gráficos"),
+                                        tr("Renderizador, imagen y FPS", "Renderer, picture and FPS", "Renderizador, imagem e FPS"),
+                                        onClick = onGraphics,
                                     )
                                 }
                             }
@@ -3325,43 +3263,6 @@ private fun MaterialSettingsScreen(
                 }
             }
             SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp))
-        }
-        if (showRenderer) {
-            val options = if (desktop) {
-                listOf(
-                    Triple("auto", tr("Automático", "Automatic", "Automático"), tr("OpenGL, el backend probado. Es lo que se usa por defecto.", "OpenGL, the proven backend. This is the default.", "OpenGL, o backend testado. É o usado por padrão.")),
-                    Triple("opengl", "OpenGL", tr("Fuerza el backend clásico en todas las plataformas.", "Forces the classic backend on all platforms.", "Força o backend clássico em todas as plataformas.")),
-                    Triple("dx12", "DirectX 12", tr("wgpu sobre Direct3D 12. El más rápido en Windows modernos.", "wgpu on Direct3D 12. The fastest on modern Windows.", "wgpu sobre Direct3D 12. O mais rápido em Windows modernos.")),
-                    Triple("vulkan", "Vulkan", tr("wgpu sobre Vulkan. Buen rendimiento en Windows y Linux.", "wgpu on Vulkan. Good performance on Windows and Linux.", "wgpu sobre Vulkan. Bom desempenho em Windows e Linux.")),
-                    Triple("gl", tr("OpenGL por wgpu", "OpenGL via wgpu", "OpenGL via wgpu"), tr("wgpu sobre OpenGL. Útil si fallan DX12 y Vulkan.", "wgpu on OpenGL. Useful if DX12 and Vulkan fail.", "wgpu sobre OpenGL. Útil se DX12 e Vulkan falharem.")),
-                    Triple("wgpu", tr("wgpu automático", "Automatic wgpu", "wgpu automático"), tr("Deja que wgpu elija la mejor API disponible.", "Lets wgpu pick the best available API.", "Deixa o wgpu escolher a melhor API disponível.")),
-                )
-            } else {
-                listOf(
-                    Triple("auto", tr("Automático", "Automatic", "Automático"), tr("OpenGL, el backend probado. Es lo que se usa por defecto.", "OpenGL, the proven backend. This is the default.", "OpenGL, o backend testado. É o usado por padrão.")),
-                    Triple("opengl", "OpenGL", tr("Fuerza el backend clásico en todas las plataformas.", "Forces the classic backend on all platforms.", "Força o backend clássico em todas as plataformas.")),
-                    Triple("vulkan", gpuBackendLabel(), tr("Backend wgpu. Experimental; puede ir más fino en móviles modernos.", "wgpu backend. Experimental; may run smoother on modern phones.", "Backend wgpu. Experimental; pode rodar melhor em celulares modernos.")),
-                )
-            }
-            AlertDialog(
-                onDismissRequest = { showRenderer = false },
-                title = { Text(tr("Renderizador", "Renderer", "Renderizador")) },
-                text = {
-                    Column {
-                        options.forEachIndexed { index, (value, title, subtitle) ->
-                            ChoiceRow(
-                                icon = Icons.Filled.Memory,
-                                title = title,
-                                subtitle = subtitle,
-                                selected = renderer == value,
-                                items = options.size,
-                                index = index,
-                            ) { renderer = value; settings.renderer = value; showRenderer = false }
-                        }
-                    }
-                },
-                confirmButton = { TextButton(onClick = { showRenderer = false }) { Text(tr("Cerrar", "Close", "Fechar")) } },
-            )
         }
         return
     }
@@ -3442,10 +3343,10 @@ private fun MaterialSettingsScreen(
                 }
             }
 
-            MaterialSettingsSection(tr("Preferencias", "Preferences", "Preferências")) {
+            MaterialSettingsSection(tr("General", "General", "Geral")) {
                 MaterialSettingRow(
                     icon = Icons.Filled.Language,
-                    title = tr("Idioma del juego", "Game language", "Idioma do jogo"),
+                    title = tr("Idioma", "Language", "Idioma"),
                     subtitle = when (language) {
                         "es" -> "Español"
                         "en" -> "English"
@@ -3456,11 +3357,29 @@ private fun MaterialSettingsScreen(
                 )
                 MaterialSettingDivider()
                 MaterialSettingRow(
+                    icon = Icons.Filled.Palette,
+                    title = tr("Apariencia", "Appearance", "Aparência"),
+                    subtitle = tr("Tema claro u oscuro y estilo visual", "Light or dark theme and visual style", "Tema claro ou escuro e estilo visual"),
+                    iconContainer = MaterialTheme.colorScheme.secondaryContainer,
+                    iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    onClick = onAppearance,
+                )
+                MaterialSettingDivider()
+                MaterialSettingRow(
+                    icon = Icons.Filled.Memory,
+                    title = tr("Gráficos", "Graphics", "Gráficos"),
+                    subtitle = tr("Renderizador, imagen, pantalla y FPS", "Renderer, picture, screen and FPS", "Renderizador, imagem, tela e FPS"),
+                    iconContainer = MaterialTheme.colorScheme.tertiaryContainer,
+                    iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    onClick = onGraphics,
+                )
+            }
+
+            MaterialSettingsSection(tr("Contenido", "Content", "Conteúdo")) {
+                MaterialSettingRow(
                     icon = Icons.Filled.Build,
                     title = launcherStrings(settings.language).shadersTitle,
                     subtitle = launcherStrings(settings.language).shadersRowSubtitle,
-                    iconContainer = MaterialTheme.colorScheme.secondaryContainer,
-                    iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                     onClick = onMods,
                 )
                 MaterialSettingDivider()
@@ -3472,117 +3391,6 @@ private fun MaterialSettingsScreen(
                     iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
                     enabled = installed != null,
                     onClick = onSaves,
-                )
-            }
-
-            MaterialSettingsSection(tr("Apariencia", "Appearance", "Aparência")) {
-                MaterialSettingRow(
-                    icon = Icons.Filled.DarkMode,
-                    title = tr("Modo oscuro", "Dark mode", "Modo escuro"),
-                    subtitle = when (darkMode) {
-                        "dark" -> tr("Siempre oscuro", "Always dark", "Sempre escuro")
-                        "light" -> tr("Siempre claro", "Always light", "Sempre claro")
-                        else -> tr("Sigue al sistema", "Follows the system", "Segue o sistema")
-                    },
-                    trailing = { RadioButton(selected = darkMode == "auto", onClick = null) },
-                    onClick = { onDarkModeChange("auto") },
-                )
-                MaterialSettingDivider()
-                MaterialSettingRow(
-                    icon = Icons.Filled.LightMode,
-                    title = tr("Modo claro forzado", "Force light mode", "Forçar modo claro"),
-                    subtitle = tr("Útil si el sistema no informa el tema", "Useful if the system doesn't report its theme", "Útil se o sistema não informar o tema"),
-                    trailing = { RadioButton(selected = darkMode == "light", onClick = null) },
-                    onClick = { onDarkModeChange("light") },
-                )
-                MaterialSettingDivider()
-                MaterialSettingRow(
-                    icon = Icons.Filled.Nightlight,
-                    title = tr("Modo oscuro forzado", "Force dark mode", "Forçar modo escuro"),
-                    subtitle = tr("Negro y azul, como Windows 11", "Black and blue, like Windows 11", "Preto e azul, como o Windows 11"),
-                    trailing = { RadioButton(selected = darkMode == "dark", onClick = null) },
-                    onClick = { onDarkModeChange("dark") },
-                )
-                MaterialSettingDivider()
-                MaterialSettingRow(
-                    icon = Icons.Filled.Palette,
-                    title = "Material You",
-                    subtitle = tr("Colores adaptados al sistema", "Colors adapted to the system", "Cores adaptadas ao sistema"),
-                    trailing = { RadioButton(selected = theme == "material", onClick = null) },
-                    onClick = { onThemeChange("material") },
-                )
-                MaterialSettingDivider()
-                MaterialSettingRow(
-                    icon = Icons.Filled.Brush,
-                    title = "Liquid Glass",
-                    subtitle = tr("Cristal translúcido, reflejos y fondo degradado", "Translucent glass, reflections and gradient background", "Vidro translúcido, reflexos e fundo degradê"),
-                    iconContainer = MaterialTheme.colorScheme.secondaryContainer,
-                    iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    trailing = { RadioButton(selected = theme == "liquid", onClick = null) },
-                    onClick = { onThemeChange("liquid") },
-                )
-                MaterialSettingDivider()
-                MaterialSettingRow(
-                    icon = Icons.Filled.Fullscreen,
-                    title = tr("Rellenar la pantalla", "Fill the screen", "Preencher a tela"),
-                    subtitle = tr("La imagen ocupa todo el móvil, aunque se deforme un poco", "The image fills the whole phone, even if slightly stretched", "A imagem ocupa todo o celular, mesmo que fique um pouco deformada"),
-                    iconContainer = MaterialTheme.colorScheme.tertiaryContainer,
-                    iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
-                    trailing = { RadioButton(selected = !keepAspect, onClick = null) },
-                    onClick = {
-                        keepAspect = false
-                        settings.keepAspect = false
-                    },
-                )
-                MaterialSettingDivider()
-                MaterialSettingRow(
-                    icon = Icons.Filled.AspectRatio,
-                    title = tr("Mantener la proporción", "Keep aspect ratio", "Manter a proporção"),
-                    subtitle = tr("El aspecto clásico del PC, con bandas oscuras a los lados", "The classic PC look, with dark bars on the sides", "O visual clássico do PC, com faixas escuras nas laterais"),
-                    trailing = { RadioButton(selected = keepAspect, onClick = null) },
-                    onClick = {
-                        keepAspect = true
-                        settings.keepAspect = true
-                    },
-                )
-                MaterialSettingDivider()
-                MaterialSettingRow(
-                    icon = Icons.Filled.LightMode,
-                    title = tr("Mantener la pantalla encendida", "Keep the screen on", "Manter a tela ligada"),
-                    subtitle = tr("Evita que el móvil se bloquee mientras juegas", "Prevents the phone from locking while you play", "Impede que o celular bloqueie enquanto você joga"),
-                    iconContainer = MaterialTheme.colorScheme.secondaryContainer,
-                    iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    trailing = {
-                        Switch(
-                            checked = keepScreenOn,
-                            onCheckedChange = {
-                                keepScreenOn = it
-                                settings.keepScreenOn = it
-                            },
-                        )
-                    },
-                    onClick = {
-                        keepScreenOn = !keepScreenOn
-                        settings.keepScreenOn = keepScreenOn
-                    },
-                )
-            }
-
-            MaterialSettingsSection(tr("Gráficos", "Graphics", "Gráficos")) {
-                MaterialSettingRow(
-                    icon = Icons.Filled.Memory,
-                    title = tr("Renderizador", "Renderer", "Renderizador"),
-                    subtitle = when (renderer) {
-                        "opengl" -> tr("OpenGL, forzado", "OpenGL, forced", "OpenGL, forçado")
-                        "dx12" -> "DirectX 12 (wgpu)"
-                        "vulkan" -> "Vulkan (wgpu)"
-                        "gl" -> tr("OpenGL por wgpu", "OpenGL via wgpu", "OpenGL via wgpu")
-                        "wgpu" -> tr("wgpu, automático", "wgpu, automatic", "wgpu, automático")
-                        else -> tr("Automático (OpenGL)", "Automatic (OpenGL)", "Automático (OpenGL)")
-                    },
-                    iconContainer = MaterialTheme.colorScheme.secondaryContainer,
-                    iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    onClick = { showRenderer = true },
                 )
             }
 
@@ -3601,15 +3409,6 @@ private fun MaterialSettingsScreen(
                     iconContainer = MaterialTheme.colorScheme.secondaryContainer,
                     iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                     onClick = onControls,
-                )
-                MaterialSettingDivider()
-                MaterialSettingRow(
-                    icon = Icons.Filled.Speed,
-                    title = "FPS",
-                    subtitle = tr("Modifica el framerate del juego a tu gusto", "Change the game's frame rate to your liking", "Altere a taxa de quadros do jogo como preferir"),
-                    iconContainer = MaterialTheme.colorScheme.tertiaryContainer,
-                    iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
-                    onClick = onFps,
                 )
             }
 
@@ -3649,43 +3448,6 @@ private fun MaterialSettingsScreen(
             }
 
             Spacer(Modifier.height(8.dp))
-        }
-        if (showRenderer) {
-            val options = if (desktop) {
-                listOf(
-                    Triple("auto", tr("Automático", "Automatic", "Automático"), tr("OpenGL, el backend probado. Es lo que se usa por defecto.", "OpenGL, the proven backend. This is the default.", "OpenGL, o backend já comprovado. É o padrão.")),
-                    Triple("opengl", "OpenGL", tr("Fuerza el backend clásico en todas las plataformas.", "Forces the classic backend on all platforms.", "Força o backend clássico em todas as plataformas.")),
-                    Triple("dx12", "DirectX 12", tr("wgpu sobre Direct3D 12. El más rápido en Windows modernos.", "wgpu on Direct3D 12. The fastest on modern Windows.", "wgpu sobre Direct3D 12. O mais rápido em Windows modernos.")),
-                    Triple("vulkan", "Vulkan", tr("wgpu sobre Vulkan. Buen rendimiento en Windows y Linux.", "wgpu on Vulkan. Good performance on Windows and Linux.", "wgpu sobre Vulkan. Bom desempenho no Windows e no Linux.")),
-                    Triple("gl", tr("OpenGL por wgpu", "OpenGL via wgpu", "OpenGL via wgpu"), tr("wgpu sobre OpenGL. Útil si fallan DX12 y Vulkan.", "wgpu on OpenGL. Useful if DX12 and Vulkan fail.", "wgpu sobre OpenGL. Útil se DX12 e Vulkan falharem.")),
-                    Triple("wgpu", tr("wgpu automático", "wgpu automatic", "wgpu automático"), tr("Deja que wgpu elija la mejor API disponible.", "Lets wgpu pick the best available API.", "Deixa o wgpu escolher a melhor API disponível.")),
-                )
-            } else {
-                listOf(
-                    Triple("auto", tr("Automático", "Automatic", "Automático"), tr("OpenGL, el backend probado. Es lo que se usa por defecto.", "OpenGL, the proven backend. This is the default.", "OpenGL, o backend já comprovado. É o padrão.")),
-                    Triple("opengl", "OpenGL", tr("Fuerza el backend clásico en todas las plataformas.", "Forces the classic backend on all platforms.", "Força o backend clássico em todas as plataformas.")),
-                    Triple("vulkan", gpuBackendLabel(), tr("Backend wgpu. Experimental; puede ir más fino en móviles modernos.", "wgpu backend. Experimental; may run smoother on modern phones.", "Backend wgpu. Experimental; pode rodar melhor em celulares modernos.")),
-                )
-            }
-            AlertDialog(
-                onDismissRequest = { showRenderer = false },
-                title = { Text(tr("Renderizador", "Renderer", "Renderizador")) },
-                text = {
-                    Column {
-                        options.forEachIndexed { index, (value, title, subtitle) ->
-                            ChoiceRow(
-                                icon = Icons.Filled.Memory,
-                                title = title,
-                                subtitle = subtitle,
-                                selected = renderer == value,
-                                items = options.size,
-                                index = index,
-                            ) { renderer = value; settings.renderer = value; showRenderer = false }
-                        }
-                    }
-                },
-                confirmButton = { TextButton(onClick = { showRenderer = false }) { Text(tr("Cerrar", "Close", "Fechar")) } },
-            )
         }
     }
 }
@@ -4210,105 +3972,9 @@ private fun SpriteFrame(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ModsScreen(
-    repo: GameStore,
-    settings: SettingsStore,
-    onBack: (() -> Unit)?,
-) {
-    val t = launcherStrings(settings.language)
-    val lang = resolveLauncherLanguage(settings.language)
-    var revision by remember { mutableStateOf(0) }
-    var enabled by remember(revision) { mutableStateOf(repo.modsEnabled()) }
-    val mods = remember(revision) { repo.mods() }
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
+private fun ModsScreen(repo: GameStore, settings: SettingsStore, onBack: (() -> Unit)?) = ShadersScreen(repo, settings, onBack)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                colors = reloadedTopBarColors(),
-                title = { Text(t.shadersTitle, modifier = Modifier.padding(start = 2.dp)) },
-                navigationIcon = { onBack?.let { ReloadedBackButton(it) } },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar, modifier = Modifier.padding(bottom = 16.dp)) },
-        contentWindowInsets = WindowInsets(0.dp),
-    ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            SettingsGroup(t.shadersGeneral) {
-                SwitchRow(
-                    icon = Icons.Filled.Build,
-                    title = t.shadersEnableTitle,
-                    subtitle = if (enabled) t.shadersEnabledBody else t.shadersDisabledBody,
-                    checked = enabled,
-                    items = 1,
-                    index = 0,
-                    onCheckedChange = {
-                        enabled = it
-                        repo.setModsEnabled(it)
-                        revision++
-                    },
-                )
-            }
-            if (enabled) {
-                if (mods.isEmpty()) {
-                    Text(t.shadersNone, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Text(
-                        tr(
-                            "Puedes tener hasta 2 shaders activos a la vez. Activos ahora: ${mods.count { it.enabled }} de 2.",
-                            "You can have up to 2 shaders on at the same time. On now: ${mods.count { it.enabled }} of 2.",
-                            "Você pode ter até 2 shaders ativos ao mesmo tempo. Ativos agora: ${mods.count { it.enabled }} de 2.",
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                    SettingsGroup(t.shadersInstalled) {
-                        mods.forEachIndexed { index, mod ->
-                            SwitchRow(
-                                icon = Icons.Filled.Build,
-                                title = when (lang) { "en" -> mod.nameEn; "pt" -> mod.namePt; else -> "" }.ifBlank { mod.name },
-                                subtitle = buildString {
-                                    if (mod.author.isNotBlank()) append(t.shadersBy(mod.author)).append(' ')
-                                    val description = when (lang) { "en" -> mod.descriptionEn; "pt" -> mod.descriptionPt; else -> "" }.ifBlank { mod.description }
-                                    append(description.ifBlank { mod.id })
-                                },
-                                checked = mod.enabled,
-                                items = mods.size,
-                                index = index,
-                                onCheckedChange = {
-                                    val turnedOff = repo.setModEnabled(mod, it)
-                                    revision++
-                                    if (turnedOff.isNotEmpty()) {
-                                        val names = turnedOff.joinToString(", ") { off ->
-                                            when (lang) { "en" -> off.nameEn; "pt" -> off.namePt; else -> "" }.ifBlank { off.name }
-                                        }
-                                        scope.launch {
-                                            snackbar.showSnackbar(
-                                                tr(
-                                                    "Máximo 2 shaders a la vez: se desactivó $names.",
-                                                    "At most 2 shaders at a time: $names was turned off.",
-                                                    "No máximo 2 shaders por vez: $names foi desativado.",
-                                                ),
-                                            )
-                                        }
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(BottomNavSpace))
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -4445,82 +4111,6 @@ private fun TouchScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-/** Submenú de Ajustes para elegir el idioma de la interfaz y del texto del juego. */
-@Composable
-private fun LanguageScreen(repo: GameStore, settings: SettingsStore, onBack: () -> Unit) {
-    var language by remember { mutableStateOf(settings.language) }
-    val scheme = MaterialTheme.colorScheme
-    val installed = repo.status() as? GameStatus.Ready
-    // Los textos del juego en portugués llegaron con la 1.9.3.
-    val noPortugueseInGame = GameVersions.isOutdated(installed?.version)
-    val options = listOf(
-        "auto" to (tr("Automático", "Automatic", "Automático") to tr("Según el idioma del teléfono", "Follow the phone language", "Segue o idioma do celular")),
-        "es" to ("Español" to tr("Interfaz y texto del juego en español", "Interface and game text in Spanish", "Interface e texto do jogo em espanhol")),
-        "en" to ("English" to tr("Interfaz y texto del juego en inglés", "Interface and game text in English", "Interface e texto do jogo em inglês")),
-        "pt" to ("Português" to tr("Interfaz y texto del juego en portugués", "Interface and game text in Portuguese", "Interface e texto do jogo em português")),
-    )
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                colors = reloadedTopBarColors(),
-                title = { Text(tr("Idioma", "Language", "Idioma"), modifier = Modifier.padding(start = 2.dp)) },
-                navigationIcon = { ReloadedBackButton(onBack) },
-            )
-        },
-        contentWindowInsets = WindowInsets(0.dp),
-    ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(
-                tr(
-                    "Cambia el idioma de la aplicación y el del propio juego. Se aplica al momento.",
-                    "Changes the language of the app and of the game itself. It applies right away.",
-                    "Muda o idioma do aplicativo e do próprio jogo. A mudança vale na hora.",
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-            )
-            Column {
-                options.forEachIndexed { index, (mode, titles) ->
-                    ChoiceRow(
-                        icon = Icons.Filled.Language,
-                        title = titles.first,
-                        subtitle = titles.second,
-                        selected = language == mode,
-                        items = options.size,
-                        index = index,
-                    ) {
-                        language = mode
-                        settings.language = mode
-                        UiLanguage.set(mode)
-                    }
-                }
-            }
-            if (noPortugueseInGame && (language == "pt" || (language == "auto" && resolveLauncherLanguage("auto") == "pt"))) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = scheme.tertiaryContainer.copy(alpha = 0.6f),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        tr(
-                            "Tu versión del juego no incluye portugués. La app se verá en portugués y el juego en inglés. Con la 1.9.3 el juego también se ve en portugués.",
-                            "Your version of the game has no Portuguese. The app will be in Portuguese and the game in English. With 1.9.3 the game also shows in Portuguese.",
-                            "Sua versão do jogo não inclui português. O aplicativo ficará em português e o jogo em inglês. Com a 1.9.3 o jogo também aparece em português.",
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onTertiaryContainer,
-                        modifier = Modifier.padding(14.dp),
-                    )
-                }
-            }
         }
     }
 }

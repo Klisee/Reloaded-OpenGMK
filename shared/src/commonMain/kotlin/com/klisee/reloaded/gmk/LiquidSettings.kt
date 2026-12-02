@@ -85,6 +85,8 @@ fun LiquidSettingsScreen(
     onFps: () -> Unit,
     onUpdates: (() -> Unit)? = null,
     onLanguage: () -> Unit,
+    onAppearance: () -> Unit,
+    onGraphics: () -> Unit,
     onChanged: () -> Unit,
 ) {
     var status by remember(revision) { mutableStateOf(repo.status()) }
@@ -227,47 +229,17 @@ fun LiquidSettingsScreen(
 
             LiquidGroup(title = tr("Apariencia", "Appearance", "Aparência")) {
                 LiquidRow(
-                    Icons.Filled.DarkMode,
-                    tr("Modo oscuro", "Dark mode", "Modo escuro"),
-                    when (darkMode) {
-                        "dark" -> tr("Siempre oscuro", "Always dark", "Sempre escuro")
-                        "light" -> tr("Siempre claro", "Always light", "Sempre claro")
-                        else -> tr("Sigue al sistema", "Follow system", "Seguir o sistema")
-                    },
-                    selected = darkMode == "auto",
-                    onClick = { onDarkModeChange("auto") },
-                )
-                HorizontalDivider(modifier = Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                LiquidRow(
-                    Icons.Filled.LightMode,
-                    tr("Modo claro forzado", "Forced light mode", "Modo claro forçado"),
-                    tr("Útil si el sistema no informa el tema", "Useful if the system doesn't report the theme", "Útil se o sistema não informar o tema"),
-                    selected = darkMode == "light",
-                    onClick = { onDarkModeChange("light") },
-                )
-                HorizontalDivider(modifier = Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                LiquidRow(
-                    Icons.Filled.Nightlight,
-                    tr("Modo oscuro forzado", "Forced dark mode", "Modo escuro forçado"),
-                    tr("Negro y azul, como Windows 11", "Black and blue, like Windows 11", "Preto e azul, como o Windows 11"),
-                    selected = darkMode == "dark",
-                    onClick = { onDarkModeChange("dark") },
-                )
-                HorizontalDivider(modifier = Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                LiquidRow(
                     Icons.Filled.Palette,
-                    "Material You",
-                    tr("Colores del sistema", "System colors", "Cores do sistema"),
-                    selected = theme == "material",
-                    onClick = { onThemeChange("material") },
+                    tr("Apariencia", "Appearance", "Aparência"),
+                    tr("Tema claro u oscuro y estilo visual", "Light or dark theme and visual style", "Tema claro ou escuro e estilo visual"),
+                    onClick = onAppearance,
                 )
                 HorizontalDivider(modifier = Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                 LiquidRow(
-                    Icons.Filled.CatchingPokemon,
-                    "Liquid Glass",
-                    tr("Cristal neutro adaptativo", "Adaptive neutral glass", "Vidro neutro adaptativo"),
-                    selected = theme == "liquid",
-                    onClick = { onThemeChange("liquid") },
+                    Icons.Filled.Speed,
+                    tr("Gráficos", "Graphics", "Gráficos"),
+                    tr("Renderizador, imagen, pantalla y FPS", "Renderer, picture, screen and FPS", "Renderizador, imagem, tela e FPS"),
+                    onClick = onGraphics,
                 )
             }
 
