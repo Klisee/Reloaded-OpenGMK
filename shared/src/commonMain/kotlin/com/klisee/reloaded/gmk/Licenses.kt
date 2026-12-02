@@ -101,6 +101,7 @@ internal fun licenseGroups(): List<LicenseGroup> = listOf(
         tr("Iconos", "Icons", "Ícones"),
         listOf(
             LicenseItem("Pixelarticons", "MIT", tr("Los iconos de pixel art del tema Pixel, de Gerrit Halfmann", "The Pixel theme's pixel-art icons, by Gerrit Halfmann", "Os ícones de pixel art do tema Pixel, de Gerrit Halfmann"), listOf("mit-pixelarticons"), "https://github.com/halfmage/pixelarticons"),
+            LicenseItem(tr("Mando dibujado", "Drawn controller", "Controle desenhado"), "CC0 1.0", tr("El mando de la pantalla Controles, de TheHoodieGuy02", "The controller on the Controls screen, by TheHoodieGuy02", "O controle da tela Controles, de TheHoodieGuy02"), listOf("cc0-gamepad"), "https://opengameart.org/content/8th-gen-console-vector-gamepad-collection"),
             LicenseItem("Material Icons", "Apache-2.0", tr("Los iconos de siempre, de Google", "The standard icons, by Google", "Os ícones de sempre, do Google"), listOf("apache-2.0"), "https://github.com/google/material-design-icons"),
         ),
     ),

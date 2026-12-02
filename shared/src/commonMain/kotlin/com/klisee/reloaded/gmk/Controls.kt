@@ -30,6 +30,10 @@ fun buttonName(code: Int): String = when (code) {
     105 -> "R2"
     106 -> tr("Stick izquierdo", "Left stick", "Analógico esquerdo")
     107 -> tr("Stick derecho", "Right stick", "Analógico direito")
+    19 -> tr("Cruceta ↑", "D-pad ↑", "Direcional ↑")
+    20 -> tr("Cruceta ↓", "D-pad ↓", "Direcional ↓")
+    21 -> tr("Cruceta ←", "D-pad ←", "Direcional ←")
+    22 -> tr("Cruceta →", "D-pad →", "Direcional →")
     108 -> "Start"
     109 -> "Select"
     else -> tr("Botón $code", "Button $code", "Botão $code")

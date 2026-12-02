@@ -40,6 +40,15 @@ class MainActivity : ComponentActivity() {
         return names
     }
 
+    // El mando pasa primero por PadInput: dibuja el mando en Controles y traduce A/B para la interfaz.
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        PadInput.dispatchKey(event) { super.dispatchKeyEvent(it) }
+
+    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        PadInput.dispatchMotion(event)
+        return super.dispatchGenericMotionEvent(event)
+    }
+
     override fun onDestroy() {
         GameRepository(filesDir).log("MainActivity destruida (por cambio de configuración=$isChangingConfigurations, terminando=$isFinishing)")
         super.onDestroy()

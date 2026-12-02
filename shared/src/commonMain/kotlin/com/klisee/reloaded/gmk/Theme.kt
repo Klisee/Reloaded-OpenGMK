@@ -91,8 +91,13 @@ fun ReloadedTheme(
             colorScheme = scheme,
             shapes = if (pixel) PixelShapes else shapesOverride ?: ReloadedShapes,
             typography = typography,
-            content = content,
-        )
+        ) {
+            // El anillo de foco permite seguir qué elemento está seleccionado al usar el mando.
+            CompositionLocalProvider(
+                androidx.compose.foundation.LocalIndication provides FocusRingIndication(scheme.tertiary),
+                content = content,
+            )
+        }
     }
 }
 

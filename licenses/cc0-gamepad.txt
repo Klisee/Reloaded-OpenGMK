@@ -1,0 +1,17 @@
+Xbox One (vector gamepad), de TheHoodieGuy02
+https://opengameart.org/content/8th-gen-console-vector-gamepad-collection
+
+Licencia: CC0 1.0 Universal (dedicación al dominio público)
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+El autor dedica esta obra al dominio público: renuncia, en la medida que permite la ley, a todos sus
+derechos de autor y derechos conexos, de modo que se puede copiar, modificar, distribuir y usar,
+incluso con fines comerciales, sin pedir permiso. El autor no ofrece garantía alguna sobre la obra.
+
+Reloaded OpenGMK usa las formas del mando «Xbox One» de esta colección (sin logotipos) para dibujar
+el mando de la pantalla Controles; solo cambia los colores y añade la animación.
+
+(CC0 1.0 Universal text: the person who associated this work with the deed has dedicated the work to the
+public domain by waiving all of his or her rights to the work worldwide under copyright law, including
+all related and neighboring rights, to the extent allowed by law. You can copy, modify, distribute and
+perform the work, even for commercial purposes, all without asking permission.)

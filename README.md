@@ -173,6 +173,7 @@ y licencias**.
 | [Google Sans Flex](https://github.com/googlefonts/googlesans-flex) | Fuente de la app | SIL OFL 1.1 |
 | [Inter](https://github.com/rsms/inter) | Fuente de los titulares | SIL OFL 1.1 |
 | [Pixelarticons](https://github.com/halfmage/pixelarticons) | Iconos de pixel art del tema Pixel | MIT |
+| [Xbox One vector gamepad](https://opengameart.org/content/8th-gen-console-vector-gamepad-collection) (TheHoodieGuy02) | El mando dibujado de la pantalla Controles | CC0 1.0 |
 | [Material Icons](https://github.com/google/material-design-icons) | Iconos de la interfaz | Apache-2.0 |
 
 El motor lleva además **212 paquetes de Rust** (MIT, Apache-2.0, Zlib, ISC, BSD y similares). Los avisos
