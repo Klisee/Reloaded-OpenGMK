@@ -3756,7 +3756,7 @@ private fun SavesScreen(
 }
 
 @Composable
-private fun SavesHero(
+internal fun SavesHero(
     used: Int,
     total: Int,
     onExportAll: () -> Unit,
@@ -3768,11 +3768,12 @@ private fun SavesHero(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
+        // Texto arriba y botones debajo: en pantallas estrechas el texto no se queda en una columna de una letra.
+        Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.fillMaxWidth()) {
                 Text(
                     if (used == 0) tr("Sin partidas guardadas", "No saves", "Nenhum jogo salvo") else tr("$used de $total ranuras en uso", "$used of $total slots in use", "$used de $total slots em uso"),
                     style = MaterialTheme.typography.titleMedium,
@@ -3785,16 +3786,21 @@ private fun SavesHero(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.width(16.dp))
-            TextButton(onClick = onImportAll) { Text(tr("Importar todo", "Import all", "Importar tudo")) }
-            Spacer(Modifier.width(4.dp))
-            OutlinedButton(onClick = onExportAll, shape = RoundedCornerShape(10.dp)) { Text(tr("Exportar todo", "Export all", "Exportar tudo")) }
+            // Uno bajo otro: con fuentes anchas (tema Pixel) o pantallas estrechas el texto no se corta.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = onImportAll, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(tr("Importar todo", "Import all", "Importar tudo"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                OutlinedButton(onClick = onExportAll, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(tr("Exportar todo", "Export all", "Exportar tudo"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun SaveSlotCard(
+internal fun SaveSlotCard(
     slot: SaveSlot,
     onExport: () -> Unit,
     onImport: () -> Unit,
@@ -3806,8 +3812,8 @@ private fun SaveSlotCard(
     val filled = slot.name != null
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
-    val portraitSize = if (wide) 104.dp else 84.dp
-    val pkmnSize = if (wide) 84.dp else 64.dp
+    val portraitSize = if (wide) 104.dp else 72.dp
+    val pkmnSize = if (wide) 84.dp else 56.dp
 
     Surface(
         shape = shape,
@@ -3817,7 +3823,7 @@ private fun SaveSlotCard(
     ) {
         Column(Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 16.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.Top,
             ) {
                 SpriteFrame(
@@ -3826,7 +3832,7 @@ private fun SaveSlotCard(
                     size = portraitSize,
                     contentDescription = tr("Protagonista de la ranura ${slot.index}", "Protagonist of slot ${slot.index}", "Protagonista do slot ${slot.index}"),
                 )
-                Spacer(Modifier.width(18.dp))
+                Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         tr("RANURA ${slot.index}", "SLOT ${slot.index}", "SLOT ${slot.index}"),
@@ -3857,7 +3863,7 @@ private fun SaveSlotCard(
                         )
                     }
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     SpriteFrame(
                         path = if (filled) art.pkmnPath else null,
@@ -3915,28 +3921,31 @@ private fun SaveSlotCard(
 private fun SlotInfoRow(icon: ImageVector, label: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
         Icon(
             icon,
             contentDescription = null,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.padding(top = 2.dp).size(16.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.width(8.dp))
         Text(
             label,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.widthIn(min = 88.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 96.dp),
         )
+        Spacer(Modifier.width(8.dp))
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
     }
 }
