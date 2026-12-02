@@ -1,31 +1,32 @@
-# Reloaded OpenGMK 1.0.0
+# Reloaded OpenGMK 1.1.0
 
 ## Launcher
 
-- Primera versión de Reloaded OpenGMK.
-- Renombrado de Pokémon Reloaded a Reloaded OpenGMK.
-- Es la primera vez que se convierte en un launcher.
-- Soporte multiplataforma y primera versión en Kotlin Multiplatform (KMP); antes era Kotlin con soporte únicamente para Android.
-- Primer lanzamiento para Android, Linux y Windows, con futuro soporte para iOS y macOS.
-- Interfaz totalmente renovada, con un diseño Liquid Glass como extra.
-- Interfaz base al estilo Material Expressive.
-- Independencia en el feed principal del blog de F3R.
+- Compatible con Pokémon Reloaded: The Last Beta 1.9.3, incluido el zip de PC. Antes de abrir el selector se avisa de qué zip hay que elegir.
+- Inicio avisa de que hay una versión nueva (1.9.3) mientras tengas una anterior, en un aviso aparte encima de la tarjeta principal. Hasta que la detecte, el botón de importar dice «Importar y Actualizar».
+- Controles táctiles: dos formas de jugar, con vista previa de cada una. Los de Reloaded OpenGMK, de siempre, y los oficiales del juego. Se eligen al terminar la instalación y en Ajustes (solo en móvil).
+- La fila de botones de arriba recupera el orden de la versión de Android, con el chat incluido. La G ya no sale por defecto, aunque se puede añadir desde el editor.
+- Importar controles de Pokémon Reloaded Android: ya se leen sus paquetes de controles (`manifest.json`) y la migración al actualizar desde esa app ya no se interrumpe si un valor viene raro.
+- Importar el zip del juego funciona en más dispositivos: se corrigen los nombres con acentos que fallaban en Android 13 y 14.
+- Los mods pasan a llamarse Shaders, con 11 incluidos: CRT, Game Boy, Bilineal, Bilineal nítido, Scale2x, Rejilla LCD, Líneas de escaneo, Sepia, Blanco y negro, Color GBA y Resplandor. Se pueden combinar y también se activan desde dentro del juego.
+- Lo nuevo está traducido al inglés.
+- Reloaded Online ya no forma parte de Reloaded OpenGMK. En su lugar hay una tarjeta que lleva al Online de Zibelan: https://reloadedonline.duckdns.org/
 
 ## Motor
 
-- Soporte oficial para Vulkan, DirectX y Metal nativo.
-- Prototipo reimplementado del Online de Zibelan, totalmente de código abierto.
-- Ahora se usa wgpu para dar soporte a tecnologías más modernas.
+- Vulkan (wgpu) en Android: se corrige que el juego se congelara tras unos fotogramas, el movimiento a más de 30 FPS y la pantalla de Ayuda en negro.
+- Los shaders también funcionan con Vulkan.
+- Se elimina por completo el código de Reloaded Online.
 
 ## Descargas
 
 | Plataforma | Arquitectura | Archivo |
 | --- | --- | --- |
-| Android | arm64-v8a | `reloaded-opengmk-1.0.0-android-arm64.apk` |
-| Android | armeabi-v7a | `reloaded-opengmk-1.0.0-android-armeabi-v7a.apk` |
-| Android | x86_64 | `reloaded-opengmk-1.0.0-android-x86_64.apk` |
-| Android | universal | `reloaded-opengmk-1.0.0-android-universal.apk` |
-| Linux | x86_64 | `reloaded-opengmk_1.0.0_amd64.deb` |
-| Windows | x64 | `reloaded-opengmk-1.0.0-win-x64.msi` |
+| Android | arm64-v8a | `reloaded-opengmk-1.1.0-android-arm64.apk` |
+| Android | armeabi-v7a | `reloaded-opengmk-1.1.0-android-armeabi-v7a.apk` |
+| Android | x86_64 | `reloaded-opengmk-1.1.0-android-x86_64.apk` |
+| Android | universal | `reloaded-opengmk-1.1.0-android-universal.apk` |
+| Linux | x86_64 | `reloaded-opengmk_1.1.0_amd64.deb` |
+| Windows | x64 | `reloaded-opengmk-1.1.0-win-x64.msi` |
 
 En Android, usa el APK de la arquitectura de tu teléfono o el universal si no la conoces.

@@ -10,12 +10,25 @@ object TouchPack {
     private const val FORMAT = "reloaded-opengmk-touch"
     private const val VERSION = "1"
 
+    /** Formato del paquete de controles que exportaba Pokémon Reloaded Android (0.2.x a 0.4.x). */
+    private const val LEGACY_FORMAT = "pokemon-reloaded-touch-controls"
+
+    /** Límites al leer un paquete, para que un zip hecho a propósito no llene la memoria. */
+    private const val MAX_ENTRY_BYTES = 8 * 1024 * 1024
+    private const val MAX_TOTAL_BYTES = 32 * 1024 * 1024
+    private const val MAX_ENTRIES = 400
+
     data class Pack(
         val layouts: Map<String, TouchPlacement>,
         val appearance: TouchAppearance,
         val sprites: Map<String, ByteArray>,
         val opacity: Float = .5f,
-        val scale: Float = 1f,
+        /** `null` si el paquete no trae tamaño: se deja el que ya hay. */
+        val scale: Float? = 1f,
+        /** Sprites que el paquete deja en el original (solo los de perfil: `world/…` y `battle/…`). */
+        val resetSprites: List<String> = emptyList(),
+        /** Viene de Pokémon Reloaded Android: no sabe nada de los controles oficiales. */
+        val fromLegacyApp: Boolean = false,
     )
 
     fun export(settings: AppSettings, includeSprites: Boolean): File {
@@ -49,47 +62,132 @@ object TouchPack {
     }
 
     fun read(file: File): Pack {
-        var manifest: Properties? = null
-        val sprites = linkedMapOf<String, ByteArray>()
+        val entries = readEntries(file)
+        return when {
+            "manifest.properties" in entries -> readCurrent(entries)
+            "manifest.json" in entries -> readLegacy(entries)
+            else -> error(
+                "El zip no es un paquete de controles. Hace falta uno exportado desde Reloaded OpenGMK " +
+                    "o desde Pokémon Reloaded Android.",
+            )
+        }
+    }
+
+    /** Lee las entradas del zip con tope de tamaño y sin tocar el disco (no hay rutas que extraer). */
+    private fun readEntries(file: File): Map<String, ByteArray> {
+        val entries = linkedMapOf<String, ByteArray>()
+        var total = 0L
         ZipInputStream(file.inputStream().buffered()).use { zip ->
             var entry = zip.nextEntry
             while (entry != null) {
-                val name = entry.name
+                if (entries.size >= MAX_ENTRIES) error("El paquete tiene demasiados archivos.")
                 if (!entry.isDirectory) {
-                    if (name == "manifest.properties") {
-                        val text = zip.readBytes().toString(Charsets.ISO_8859_1)
-                        manifest = Properties().apply { load(text.reader()) }
-                    } else if (name.startsWith("sprites/") && name.endsWith(".png")) {
-                        val id = name.removePrefix("sprites/").removeSuffix(".png").replace("__", "/")
-                        sprites[id] = zip.readBytes()
-                    }
+                    val bytes = readBounded(zip, MAX_ENTRY_BYTES)
+                    total += bytes.size
+                    if (total > MAX_TOTAL_BYTES) error("El paquete es demasiado grande.")
+                    entries[entry.name.replace('\\', '/')] = bytes
                 }
                 zip.closeEntry()
                 entry = zip.nextEntry
             }
         }
-        val values = manifest ?: error("El paquete no tiene manifiesto.")
+        return entries
+    }
+
+    private fun readBounded(input: java.io.InputStream, limit: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) break
+            if (out.size().toLong() + n > limit) error("Un archivo del paquete supera el tamaño permitido.")
+            out.write(buffer, 0, n)
+        }
+        return out.toByteArray()
+    }
+
+    private fun spriteEntries(entries: Map<String, ByteArray>): Map<String, ByteArray> {
+        val sprites = linkedMapOf<String, ByteArray>()
+        for ((name, bytes) in entries) {
+            if (!name.startsWith("sprites/") || !name.endsWith(".png")) continue
+            // Los propios guardan «world__a.png»; los de Android, «world/a.png».
+            val id = name.removePrefix("sprites/").removeSuffix(".png").replace("__", "/")
+            if (id in TouchSpriteCatalog.keys) sprites[id] = bytes
+        }
+        return sprites
+    }
+
+    private fun readCurrent(entries: Map<String, ByteArray>): Pack {
+        val values = Properties().apply { load(entries.getValue("manifest.properties").toString(Charsets.ISO_8859_1).reader()) }
         if (values.getProperty("format") != FORMAT) error("El paquete no es de Reloaded OpenGMK.")
-        val layoutsText = values.getProperty("layouts").orEmpty()
-        val appearanceText = values.getProperty("appearance").orEmpty()
         return Pack(
-            layouts = TouchLayouts.parse(layoutsText),
-            appearance = TouchAppearance.parse(appearanceText),
-            sprites = sprites,
+            layouts = TouchLayouts.parse(values.getProperty("layouts").orEmpty()),
+            appearance = TouchAppearance.parse(values.getProperty("appearance").orEmpty()),
+            sprites = spriteEntries(entries),
             opacity = values.getProperty("opacity")?.toFloatOrNull()?.coerceIn(.05f, 1f) ?: .5f,
             scale = values.getProperty("scale")?.toFloatOrNull()?.coerceIn(.5f, 2f) ?: 1f,
+        )
+    }
+
+    /**
+     * Paquete de Pokémon Reloaded Android: `manifest.json` con las posiciones y la apariencia como
+     * texto, la opacidad en porcentaje y los sprites en `sprites/<id>.png` (con subcarpeta para los
+     * de perfil, p. ej. `sprites/world/a.png`).
+     */
+    private fun readLegacy(entries: Map<String, ByteArray>): Pack {
+        val manifest = try {
+            MiniJson.obj(entries.getValue("manifest.json").toString(Charsets.UTF_8))
+        } catch (e: IllegalArgumentException) {
+            throw IllegalStateException("El paquete está dañado: ${e.message}", e)
+        }
+        if (manifest["format"] != LEGACY_FORMAT) error("El paquete no es de Pokémon Reloaded Android.")
+        val version = (manifest["version"] as? Double)?.toInt()
+        if (version == null || version !in 1..2) error("Formato de paquete no compatible (versión ${version ?: "desconocida"}).")
+
+        val percent = (manifest["opacity"] as? Double)?.toInt()
+        val includesSprites = manifest["includesSprites"] == true
+        val declared = (manifest["sprites"] as? Map<*, *>).orEmpty()
+        val sprites = linkedMapOf<String, ByteArray>()
+        if (includesSprites) {
+            for ((id, path) in declared) {
+                if (id !is String || path !is String || id !in TouchSpriteCatalog.keys) continue
+                entries[path]?.let { sprites[id] = it }
+            }
+        }
+        val reset = if (includesSprites) {
+            (manifest["originalSprites"] as? List<*>).orEmpty()
+                .filterIsInstance<String>()
+                .filter { '/' in it && it in TouchSpriteCatalog.keys && it !in sprites }
+        } else {
+            emptyList()
+        }
+        return Pack(
+            layouts = TouchLayouts.parse(manifest["layouts"] as? String ?: ""),
+            appearance = TouchAppearance.parse(manifest["appearance"] as? String ?: ""),
+            sprites = sprites,
+            opacity = (percent ?: 50).coerceIn(5, 100) / 100f,
+            scale = null,
+            resetSprites = reset,
+            fromLegacyApp = true,
         )
     }
 
     fun apply(settings: AppSettings, pack: Pack, applySettings: Boolean, applySprites: Boolean) {
         if (applySettings) {
             settings.touchLayouts = pack.layouts
-            settings.touchAppearance = pack.appearance
+            // La app antigua no conocía los controles oficiales: su paquete no debe devolver a
+            // quien los tenga elegidos a los del launcher.
+            settings.touchAppearance = if (pack.fromLegacyApp) {
+                pack.appearance.copy(controls = settings.touchAppearance.controls)
+            } else {
+                pack.appearance
+            }
             settings.touchOpacity = pack.opacity
-            settings.touchScale = pack.scale
+            pack.scale?.let { settings.touchScale = it }
         }
         if (applySprites) {
             for ((id, bytes) in pack.sprites) settings.stageSprite(id, bytes)
+            for (id in pack.resetSprites) settings.resetSprite(id)
         }
     }
 }

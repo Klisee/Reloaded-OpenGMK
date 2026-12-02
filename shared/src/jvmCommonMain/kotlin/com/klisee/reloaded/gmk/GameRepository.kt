@@ -106,6 +106,8 @@ class GameRepository(
         val description: String,
         val enabled: Boolean,
         val manifest: File,
+        val nameEn: String = "",
+        val descriptionEn: String = "",
     )
 
     fun modsEnabled(): Boolean {
@@ -147,6 +149,8 @@ class GameRepository(
                     description = values["description"].orEmpty(),
                     enabled = values["enabled"].orEmpty().lowercase().let { it != "0" && it != "false" && it != "no" && it != "off" },
                     manifest = manifest,
+                    nameEn = values["name_en"].orEmpty(),
+                    descriptionEn = values["description_en"].orEmpty(),
                 )
             }
     }
@@ -197,18 +201,13 @@ class GameRepository(
         files.forEach { it.delete() }
     }
 
+    /**
+     * Exporta una ranura en el formato de la versión oficial: `ogmk-partidas.txt` con los hashes y
+     * los archivos bajo `data/partidas/`. Es el mismo zip que hace la app oficial, así que sirve en las dos.
+     */
     fun exportSlot(index: Int): Result<File> = runCatching {
-        val folder = File(gameDir, "data/partidas")
-        val files = folder.listFiles().orEmpty().filter { it.name.startsWith("reloaded$index.") }
-        if (files.isEmpty()) error("Esa partida está vacía.")
-        val out = File(root, "partida$index.zip")
-        java.util.zip.ZipOutputStream(out.outputStream().buffered()).use { zip ->
-            files.forEach { file ->
-                zip.putNextEntry(java.util.zip.ZipEntry("partidas/" + file.name))
-                file.inputStream().use { it.copyTo(zip) }
-                zip.closeEntry()
-            }
-        }
+        val out = File(root, "reloaded-partidas.zip")
+        if (writeOfficialSavesZip(out, listOf(index)) == 0) error("Esa partida está vacía.")
         out
     }
 
@@ -222,7 +221,8 @@ class GameRepository(
             while (entry != null) {
                 val name = entry.name.substringAfterLast('/')
                 val match = numbered.find(name)
-                if (!entry.isDirectory && entry.name.startsWith("partidas/") && match != null) {
+                // Vale el zip de Reloaded OpenGMK («partidas/…») y el de la oficial («data/partidas/…»).
+                if (!entry.isDirectory && entry.name.removePrefix("data/").startsWith("partidas/") && match != null) {
                     val target = File(folder, "reloaded$index${match.groupValues[1]}${match.groupValues[2]}")
                     target.outputStream().use { input.copyTo(it) }
                     written++
@@ -235,24 +235,71 @@ class GameRepository(
         written
     }
 
+    /** Todas las partidas, en el formato de la versión oficial (ver [exportSlot]). */
     fun exportSaves(): Result<File> = runCatching {
-        val data = File(gameDir, "data")
-        val out = File(root, "partidas.zip")
-        var written = 0
-        java.util.zip.ZipOutputStream(out.outputStream().buffered()).use { zip ->
-            saveFolders.forEach { folder ->
-                val base = File(data, folder)
-                if (!base.isDirectory) return@forEach
-                base.walkTopDown().filter { it.isFile }.forEach { file ->
-                    zip.putNextEntry(java.util.zip.ZipEntry("$folder/" + file.relativeTo(base).invariantSeparatorsPath))
-                    file.inputStream().use { it.copyTo(zip) }
-                    zip.closeEntry()
-                    written++
-                }
+        val out = File(root, "reloaded-partidas.zip")
+        if (writeOfficialSavesZip(out, null) == 0) error("No hay partidas que exportar.")
+        out
+    }
+
+    /**
+     * Escribe el zip de partidas con el formato de la oficial: primero el manifiesto
+     * `ogmk-partidas.txt` (cada archivo con su tamaño, su SHA-256 y su función, y al final el SHA-256
+     * de todo lo anterior) y después los archivos en `data/partidas/`. Solo van los archivos que la
+     * oficial conoce; cualquier otra cosa la rechazaría por estar fuera de la carpeta de partidas.
+     * Devuelve cuántas ranuras se escribieron.
+     */
+    private fun writeOfficialSavesZip(out: File, only: List<Int>?): Int {
+        val folder = File(gameDir, "data/partidas")
+        val nameRe = Regex("^reloaded(\\d+)(_bk)?\\.(savc|nfo|data)$", RegexOption.IGNORE_CASE)
+        val bySlot = sortedMapOf<Int, MutableList<Pair<File, String>>>()
+        for (file in folder.listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }) {
+            val m = nameRe.matchEntire(file.name) ?: continue
+            val slot = m.groupValues[1].toInt()
+            if (only != null && slot !in only) continue
+            val kind = when {
+                m.groupValues[2].isNotEmpty() -> "game-backup"
+                m.groupValues[3].equals("savc", true) -> "load"
+                m.groupValues[3].equals("nfo", true) -> "presentation"
+                else -> "auxiliary"
+            }
+            bySlot.getOrPut(slot) { mutableListOf() }.add(file to kind)
+        }
+        // Sin la partida en sí (.savc) la ranura no sirve de nada.
+        val slots = bySlot.filter { (_, list) -> list.any { (f, k) -> k == "load" && f.name.endsWith(".savc", true) } }
+        if (slots.isEmpty()) return 0
+        fun sha(bytes: ByteArray) = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02X".format(it) }
+        val android = System.getProperty("java.vendor").orEmpty().contains("Android", true)
+        val manifest = StringBuilder()
+        manifest.append("OGMK_SAVES_ZIP 1\n")
+        manifest.append("product reloaded\n")
+        manifest.append("origin ").append(if (android) "android" else "windows").append('\n')
+        manifest.append("version 1.9.3 R4 (datos R5)\n")
+        val contents = mutableListOf<Pair<String, ByteArray>>()
+        for ((slot, list) in slots) {
+            manifest.append("slot ").append(slot).append('\n')
+            // Primero los de la partida y después las copias, como en el zip de la oficial.
+            for ((file, kind) in list.sortedBy { (f, k) -> (if (k == "game-backup") 3 else 0) + listOf("savc", "nfo", "data").indexOf(f.extension.lowercase()) }) {
+                val bytes = file.readBytes()
+                manifest.append("component ").append(file.name).append(' ').append(bytes.size).append(' ')
+                    .append(sha(bytes)).append(' ').append(kind).append('\n')
+                contents.add("data/partidas/" + file.name to bytes)
             }
         }
-        if (written == 0) error("No hay partidas que exportar.")
-        out
+        val manifestText = manifest.toString()
+        val end = sha(manifestText.toByteArray(Charsets.UTF_8))
+        val fixedTime = 315532800000L // 1980-01-01, como la oficial: el zip sale igual si las partidas no cambian
+        java.util.zip.ZipOutputStream(out.outputStream().buffered()).use { zip ->
+            fun put(name: String, bytes: ByteArray) {
+                zip.putNextEntry(java.util.zip.ZipEntry(name).also { it.time = fixedTime })
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            put("ogmk-partidas.txt", (manifestText + "end " + end + "\n").toByteArray(Charsets.UTF_8))
+            contents.forEach { (name, bytes) -> put(name, bytes) }
+        }
+        return slots.size
     }
 
     fun importSaves(zip: File): Result<Int> = runCatching {
@@ -263,7 +310,8 @@ class GameRepository(
         java.util.zip.ZipInputStream(zip.inputStream().buffered()).use { input ->
             var entry = input.nextEntry
             while (entry != null) {
-                val name = entry.name
+                // El zip de la oficial trae las rutas con «data/» delante; el nuestro antiguo, sin él.
+                val name = entry.name.removePrefix("data/")
                 val target = File(data, name)
                 val wanted = saveFolders.any { name.startsWith("$it/") }
                 val safe = target.canonicalPath.startsWith(data.canonicalPath + File.separator)

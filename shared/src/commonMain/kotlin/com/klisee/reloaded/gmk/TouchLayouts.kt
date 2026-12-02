@@ -51,8 +51,9 @@ object TouchLayouts {
         TouchControlSpec("o", "O", 0.372f, 0.145f, 0.022f, setOf(TouchProfile.WORLD, TouchProfile.BATTLE, TouchProfile.SAFARI), "o.png", aspect = 1.000000f),
         TouchControlSpec("m", "M", 0.444f, 0.145f, 0.022f, setOf(TouchProfile.WORLD, TouchProfile.BATTLE, TouchProfile.SAFARI), "m.png", aspect = 1.000000f),
         TouchControlSpec("e", "E", 0.516f, 0.145f, 0.022f, setOf(TouchProfile.WORLD, TouchProfile.BATTLE, TouchProfile.SAFARI), "e.png", aspect = 1.000000f),
-        TouchControlSpec("chat", "Chat", 0.588f, 0.145f, 0.022f, setOf(TouchProfile.WORLD, TouchProfile.BATTLE, TouchProfile.SAFARI), "t.png", aspect = 1.000000f),
-        TouchControlSpec("g", "G", 0.804f, 0.055f, 0.020f, setOf(TouchProfile.WORLD), null, aspect = 1.000000f),
+        TouchControlSpec("t", "Chat", 0.588f, 0.145f, 0.022f, setOf(TouchProfile.WORLD, TouchProfile.BATTLE, TouchProfile.SAFARI), "t.png", aspect = 1.000000f),
+        // La G ya no está en pantalla por defecto: se puede añadir desde el editor.
+        TouchControlSpec("g", "G", 0.5f, 0.5f, 0.028f, emptySet(), null, aspect = 1.000000f),
         TouchControlSpec("l", "L", 0.660f, 0.145f, 0.022f, setOf(TouchProfile.WORLD, TouchProfile.BATTLE, TouchProfile.SAFARI), "l.png", aspect = 1.000000f),
         TouchControlSpec("p", "P", 0.732f, 0.145f, 0.022f, setOf(TouchProfile.WORLD, TouchProfile.BATTLE, TouchProfile.SAFARI), "p.png", aspect = 1.000000f),
         TouchControlSpec("z", "Z", 0.865f, 0.851f, 0.033f, setOf(TouchProfile.WORLD, TouchProfile.BATTLE, TouchProfile.CHOICE, TouchProfile.MENU_NAV), "z.png", aspect = 1.000000f),
@@ -104,6 +105,7 @@ object TouchLayouts {
         "world/o" to TouchPlacement(0.372f, 0.050f),
         "world/m" to TouchPlacement(0.444f, 0.050f),
         "world/e" to TouchPlacement(0.516f, 0.050f),
+        // La fila de arriba, en el orden de la versión de Android: PKM, O, M, E, chat, L y P.
         "world/t" to TouchPlacement(0.588f, 0.050f),
         "world/l" to TouchPlacement(0.660f, 0.050f),
         "world/p" to TouchPlacement(0.732f, 0.050f),
@@ -136,7 +138,8 @@ object TouchLayouts {
             val fields = line.trim().split(Regex("\\s+"))
             if (fields.size != 6) continue
             val profile = TouchProfile.entries.firstOrNull { it.id == fields[0] } ?: continue
-            val spec = controls.firstOrNull { it.id == fields[1] } ?: continue
+            // «chat» fue un nombre intermedio del botón T; lo guardado con él se sigue leyendo.
+            val spec = controls.firstOrNull { it.id == (if (fields[1] == "chat") "t" else fields[1]) } ?: continue
             if (profile == TouchProfile.MENU && TouchProfile.MENU !in spec.profiles && spec.profiles.isNotEmpty()) continue
             val x = fields[2].toFloatOrNull()?.takeIf { it.isFinite() } ?: continue
             val y = fields[3].toFloatOrNull()?.takeIf { it.isFinite() } ?: continue

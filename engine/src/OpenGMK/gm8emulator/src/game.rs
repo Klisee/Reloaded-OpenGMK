@@ -2653,40 +2653,6 @@ impl Game {
             self.debug_overlay = !self.debug_overlay;
         }
 
-        // Intercept the main menu's multiplayer action before the title controller opens the game's
-        // classic confirmation dialog. This is an engine-level overlay; no GML is changed.
-        if self.online_menu_ignore_trigger && !self.input.keyboard_check(input::Button::M as u8) {
-            self.online_menu_ignore_trigger = false;
-        }
-        if self.play_type == PlayType::Normal
-            && self.room.id == f3r::room::BOOT
-            && !self.online_menu_open
-            && !self.online_menu_ignore_trigger
-            && self.online_menu_trigger()
-        {
-            self.online_menu_open = true;
-            self.online_menu_from_main = true;
-            self.online_menu_just_opened = true;
-            self.online_menu_selection = 1;
-        }
-        if self.online_menu_open {
-            if self.online_menu_just_opened {
-                self.online_menu_just_opened = false;
-            } else {
-                self.online_menu_input();
-            }
-            self.draw()?;
-            if self.auto_draw && self.scene_change.is_none() && self.play_type != PlayType::Record {
-                self.renderer.set_gb_inverted(self.gb_menu_palette());
-                self.renderer.present(self.window_inner_size.0, self.window_inner_size.1, self.scaling);
-            }
-            if self.scene_change.is_some() {
-                eprintln!("[online-menu] leaving frame room={} scene_change set", self.room.id);
-            }
-            self.input.step();
-            return Ok(())
-        }
-
         if self.reloaded_online.is_active() && !self.online_notice_open {
             if self.online_chat_open {
                 let (sx1, sy1, sx2, sy2) = self.online_chat_send_rect();
@@ -3080,6 +3046,11 @@ impl Game {
         PathBuf::from(self.decode_str(self.program_directory.as_ref()).into_owned())
     }
 
+    /// El menú de shaders habla el mismo idioma que el juego.
+    pub(crate) fn mods_english(&self) -> bool {
+        crate::mods::is_english(&self.game_root())
+    }
+
     fn mods_available(&self) -> bool {
         self.game_root().join("mods/active.flag").is_file()
     }
@@ -3278,116 +3249,6 @@ impl Game {
         self.keyboard_string = "".into();
         #[cfg(target_os = "android")]
         crate::android_main::ime_set(false);
-    }
-
-    fn inicio_control_multijugador_selected(&self) -> bool {
-        let Some(object_index) = self.assets.objects.iter().position(|object| {
-            object
-                .as_ref()
-                .map(|object| object.name.as_ref() == f3r::object::INICIO_CONTROL_NAME)
-                .unwrap_or(false)
-        }) else {
-            return false
-        };
-        let Some(handle) = self
-            .room
-            .instance_list
-            .iter_by_identity(object_index as crate::types::ID)
-            .next(&self.room.instance_list)
-        else {
-            return false
-        };
-        let Some(field_id) = self.compiler.find_field_id(f3r::field::SEL) else { return false };
-        let instance = self.room.instance_list.get(handle);
-        let value = instance.fields.borrow().get(&field_id).and_then(|field| field.get(0));
-        matches!(value, Some(gml::Value::Real(value)) if value.into_inner() == 2.0)
-    }
-
-    fn online_menu_trigger(&self) -> bool {
-        if self.input.keyboard_check_pressed(input::Button::M as u8) {
-            return true
-        }
-        if self.inicio_control_multijugador_selected()
-            && (self.input.keyboard_check_pressed(input::Button::Return as u8)
-                || self.input.keyboard_check_pressed(input::Button::Space as u8))
-        {
-            return true
-        }
-        if self.input.mouse_check_button_pressed(1) {
-            let (x, y) = (self.input.mouse_x(), self.input.mouse_y());
-            if (62..=178).contains(&x) && (111..=124).contains(&y) {
-                return true
-            }
-        }
-        false
-    }
-
-    fn online_menu_input(&mut self) {
-        let mut selection = self.online_menu_selection.min(2);
-        let mut activate = false;
-        let mut activate_mouse = false;
-        let mut activate_key = false;
-        if self.input.keyboard_check_pressed(input::Button::UpArrow as u8) {
-            selection = (selection + 2) % 3;
-        }
-        if self.input.keyboard_check_pressed(input::Button::DownArrow as u8) {
-            selection = (selection + 1) % 3;
-        }
-        if self.input.keyboard_check_pressed(input::Button::Return as u8)
-            || self.input.keyboard_check_pressed(input::Button::Space as u8)
-        {
-            activate = true;
-            activate_key = true;
-        }
-        if self.input.keyboard_check_pressed(input::Button::Escape as u8) {
-            selection = 2;
-            activate = true;
-            activate_key = true;
-        }
-        if self.input.mouse_check_button_pressed(1) {
-            let (x, y) = (self.input.mouse_x(), self.input.mouse_y());
-            for index in 0..3 {
-                let (x1, y1, x2, y2) = self.online_menu_row(index);
-                if x >= x1 && x <= x2 && y >= y1 && y <= y2 {
-                    selection = index;
-                    activate = true;
-                    activate_mouse = true;
-                    break
-                }
-            }
-        }
-        self.online_menu_selection = selection;
-        if !activate {
-            return
-        }
-        self.online_menu_open = false;
-        self.online_menu_dismissed = true;
-        self.suppress_input_until_release(activate_mouse, activate_key);
-        let from_main = self.online_menu_from_main;
-        self.online_menu_from_main = false;
-        eprintln!("[online-menu] activate selection={selection} from_main={from_main} mouse={activate_mouse} key={activate_key} room={}", self.room.id);
-        match selection {
-            0 => {
-                self.online_connect_pending = false;
-                self.finish_online_battle_guard("sesion detenida");
-                self.reloaded_online.stop();
-                if from_main {
-                    // Let the game's normal Local flow continue, including its classic dialog.
-                    self.online_menu_ignore_trigger = true;
-                    self.input.keyboard_key_press(input::Button::M as i32);
-                }
-            },
-            1 => {
-                self.input.keyboard_clear_all();
-                self.input.mouse_release(1, false);
-                // Do not open the socket yet: the player still has to choose a save
-                // in Cargar partida. `load_gm_save` starts the connection.
-                self.online_connect_pending = true;
-                eprintln!("[online] conexión pendiente hasta Cargar partida");
-                self.scene_change = Some(SceneChange::Room(f3r::room::LOADER));
-            },
-            _ => (),
-        }
     }
 
     fn set_instance_number(&mut self, handle: usize, name: &[u8], value: f64) {

@@ -58,7 +58,6 @@ class MainActivity : ComponentActivity() {
             val gameRepository = remember { GameRepository(filesDir) }
             val repo = remember { JvmGameStore(gameRepository) }
             val settings = remember { AppSettings(filesDir) }
-            val onlineEngine = remember { JvmOnlineEngineStore(gameRepository.gameDir) }
             val appVersion = remember {
                 runCatching { packageManager.getPackageInfo(packageName, 0).versionName }
                     .getOrNull().orEmpty().ifEmpty { "0.5.0-dev" }
@@ -190,13 +189,6 @@ class MainActivity : ComponentActivity() {
                         runCatching { windowManager.defaultDisplay.refreshRate }.getOrDefault(60f),
                     )
                     EngineConfig.copyAssets(filesDir, assets)
-                    if (onlineEngine.load().enabled) {
-                        runCatching {
-                            val backups = SaveBackupManager(filesDir)
-                            backups.create("pre-online")
-                            backups.prune()
-                        }
-                    }
                     startActivity(android.content.Intent(this, GameActivity::class.java))
                 },
                 onOpenUrl = { url ->
@@ -219,7 +211,6 @@ class MainActivity : ComponentActivity() {
                 refreshRate = runCatching { windowManager.defaultDisplay.refreshRate }.getOrDefault(60f),
                 appVersion = appVersion,
                 logo = painterResource(R.drawable.reloaded_logo),
-                onlineEngine = onlineEngine,
                 updateManager = updateManager,
             )
         }

@@ -22,10 +22,15 @@ const BUILTIN: &[(&str, &str)] = &[
     ("sharp", include_str!("../../../../shaders/mods/sharp/mod.ini")),
 ];
 
+/// Claves que se completan en un `mod.ini` ya instalado si le faltan: los textos en inglés llegaron
+/// después de los primeros manifiestos, y los de los demás ajustes no se tocan nunca.
+const BACKFILL_KEYS: &[&str] = &["name_en", "description_en"];
+
 fn install_builtin(mods_dir: &Path) {
     for (id, text) in BUILTIN {
         let manifest = mods_dir.join(id).join("mod.ini");
         if manifest.is_file() {
+            backfill_manifest(&manifest, text);
             continue;
         }
         if let Some(parent) = manifest.parent() {
@@ -35,6 +40,37 @@ fn install_builtin(mods_dir: &Path) {
             eprintln!("[shaders] no se pudo instalar {id}: {err}");
         }
     }
+}
+
+/// Añade al manifiesto instalado las claves de [`BACKFILL_KEYS`] que tiene el incluido y a él le
+/// faltan. Solo añade: lo que el jugador haya cambiado se queda como está.
+fn backfill_manifest(manifest: &Path, builtin: &str) {
+    let Ok(current) = fs::read_to_string(manifest) else { return };
+    let have: Vec<String> = manifest_pairs(&current).map(|(key, _)| key).collect();
+    let mut additions = String::new();
+    for key in BACKFILL_KEYS {
+        if have.iter().any(|existing| existing == key) {
+            continue;
+        }
+        if let Some((_, value)) = manifest_pairs(builtin).find(|(k, _)| k == key) {
+            additions.push_str(&format!("{key}={value}\n"));
+        }
+    }
+    if additions.is_empty() {
+        return;
+    }
+    let mut text = current;
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.push_str(&additions);
+    let _ = fs::write(manifest, text);
+}
+
+/// Si el juego está en inglés: el launcher escribe `1` en `data/text/config.ini` para inglés y `0`
+/// para español. El menú de shaders sigue el mismo idioma.
+pub fn is_english(root: &Path) -> bool {
+    fs::read_to_string(root.join("data/text/config.ini")).is_ok_and(|text| text.trim() == "1")
 }
 
 /// Una línea de `mods/menu.txt`: el id, un tabulador y el texto que se enseña en el menú.
@@ -64,6 +100,7 @@ pub fn prepare(game_directory: &str) {
 fn try_prepare(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let mods_dir = root.join("mods");
     install_builtin(&mods_dir);
+    let english = is_english(root);
 
     let master_enabled = master_enabled(root);
     let mut mods = Vec::new();
@@ -77,7 +114,7 @@ fn try_prepare(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
         if !manifest.is_file() {
             continue;
         }
-        let (name, enabled) = parse_manifest(&manifest);
+        let (name, enabled) = parse_manifest(&manifest, english);
         mods.push(ModEntry {
             id: entry.file_name().to_string_lossy().to_string(),
             name,
@@ -261,6 +298,7 @@ pub fn set_enabled(root: &Path, id: &str, enabled: bool) -> bool {
 /// Rewrites `mods/menu.txt` from the manifests, so the in-game list reflects a live toggle.
 pub fn refresh_menu(root: &Path) {
     let mods_dir = root.join("mods");
+    let english = is_english(root);
     let Ok(entries) = fs::read_dir(&mods_dir) else { return };
     let mut mods = Vec::new();
     for entry in entries.flatten() {
@@ -272,7 +310,7 @@ pub fn refresh_menu(root: &Path) {
         if !manifest.is_file() {
             continue;
         }
-        let (name, enabled) = parse_manifest(&manifest);
+        let (name, enabled) = parse_manifest(&manifest, english);
         mods.push((entry.file_name().to_string_lossy().into_owned(), name, enabled));
     }
     mods.sort();
@@ -340,7 +378,7 @@ pub fn is_enabled(root: &Path, id: &str) -> bool {
     if !master_enabled(root) {
         return false;
     }
-    parse_manifest(&root.join("mods").join(id).join("mod.ini")).1
+    parse_manifest(&root.join("mods").join(id).join("mod.ini"), false).1
 }
 
 
@@ -404,9 +442,10 @@ pub fn gb_audio_settings(root: &Path) -> Option<GbAudioSettings> {
 }
 
 
-fn parse_manifest(path: &Path) -> (String, bool) {
+fn parse_manifest(path: &Path, english: bool) -> (String, bool) {
     let text = fs::read_to_string(path).unwrap_or_default();
     let mut name = None;
+    let mut name_en = None;
     let mut enabled = true;
     for line in text.lines() {
         let line = line.trim();
@@ -416,12 +455,14 @@ fn parse_manifest(path: &Path) -> (String, bool) {
         let Some((key, value)) = line.split_once('=') else { continue };
         match key.trim().to_ascii_lowercase().as_str() {
             "name" => name = Some(value.trim().to_string()),
+            "name_en" => name_en = Some(value.trim().to_string()),
             "enabled" => {
                 enabled = !matches!(value.trim().to_ascii_lowercase().as_str(), "0" | "false" | "no" | "off")
             },
             _ => (),
         }
     }
+    let name = if english { name_en.filter(|n| !n.is_empty()).or(name) } else { name };
     (
         name.unwrap_or_else(|| {
             path.parent()
@@ -466,6 +507,52 @@ mod tests {
             }
             assert_ne!(settings_of(text), CrtSettings::neutral(), "{id} no cambia ningun ajuste");
         }
+    }
+
+    #[test]
+    fn every_builtin_has_english_texts() {
+        for (id, text) in BUILTIN {
+            let keys: Vec<_> = manifest_pairs(text).map(|(k, v)| (k, v)).collect();
+            for key in BACKFILL_KEYS {
+                assert!(keys.iter().any(|(k, v)| k == key && !v.is_empty()), "{id} sin {key}");
+            }
+        }
+    }
+
+    #[test]
+    fn backfill_adds_only_the_missing_english_keys() {
+        let dir = std::env::temp_dir().join(format!("reloaded-backfill-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let manifest = dir.join("mod.ini");
+        // Un manifiesto viejo: con el interruptor cambiado por el jugador y sin textos en inglés.
+        fs::write(&manifest, "name=Sepia\nenabled=1\nsepia=0.5\n").unwrap();
+        let builtin = "name=Sepia\nenabled=0\nname_en=Sepia EN\ndescription_en=Tints it\nsepia=0.9\n";
+        backfill_manifest(&manifest, builtin);
+        let text = fs::read_to_string(&manifest).unwrap();
+        assert!(text.contains("enabled=1"), "no debe pisar el interruptor: {text}");
+        assert!(text.contains("sepia=0.5"), "no debe pisar los ajustes: {text}");
+        assert!(text.contains("name_en=Sepia EN") && text.contains("description_en=Tints it"), "{text}");
+        // Una segunda pasada no duplica nada.
+        backfill_manifest(&manifest, builtin);
+        assert_eq!(fs::read_to_string(&manifest).unwrap(), text);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn menu_shows_the_english_name_when_the_game_is_in_english() {
+        let dir = std::env::temp_dir().join(format!("reloaded-menu-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("mods/lcd")).unwrap();
+        fs::create_dir_all(dir.join("data/text")).unwrap();
+        fs::write(dir.join("mods/lcd/mod.ini"), "name=Rejilla LCD\nname_en=LCD grid\nenabled=0\n").unwrap();
+        fs::write(dir.join("data/text/config.ini"), " 1").unwrap();
+        assert!(is_english(&dir));
+        assert_eq!(parse_manifest(&dir.join("mods/lcd/mod.ini"), true).0, "LCD grid");
+        assert_eq!(parse_manifest(&dir.join("mods/lcd/mod.ini"), false).0, "Rejilla LCD");
+        fs::write(dir.join("data/text/config.ini"), " 0").unwrap();
+        assert!(!is_english(&dir));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

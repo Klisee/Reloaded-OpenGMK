@@ -155,7 +155,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-private enum class Pushed { About, Saves, Mods, Online, Touch, TouchEditor, TouchAppearance, TouchAssets, Fps, Controls, Updates }
+private enum class Pushed { About, Saves, Mods, Touch, TouchEditor, TouchAppearance, TouchAssets, Fps, Controls, Updates }
 
 @Composable
 fun App(
@@ -178,7 +178,6 @@ fun App(
     shapes: Shapes? = null,
     desktopUi: Boolean = false,
     logo: Painter? = null,
-    onlineEngine: OnlineEngineStore? = null,
     updateManager: com.klisee.reloaded.gmk.update.UpdateManager? = null,
     onDarkModeChanged: ((String) -> Unit)? = null,
 ) {
@@ -204,6 +203,18 @@ fun App(
         var onboarded by remember { mutableStateOf(settings.onboardingDone) }
         var tab by remember { mutableStateOf(AppTab.Home) }
         var pushed by remember { mutableStateOf<Pushed?>(null) }
+        // Atrás (gesto o botón) vuelve a la pantalla anterior en lugar de cerrar la app. Las
+        // pantallas de edición registran su propio manejador, que tiene prioridad sobre este.
+        PlatformBackHandler(enabled = onboarded && (pushed != null || tab != AppTab.Home)) {
+            if (pushed != null) {
+                pushed = when (pushed) {
+                    Pushed.TouchEditor, Pushed.TouchAppearance, Pushed.TouchAssets -> Pushed.Touch
+                    else -> null
+                }
+            } else {
+                tab = AppTab.Home
+            }
+        }
         var revision by remember { mutableStateOf(0) }
         var launching by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
@@ -302,15 +313,16 @@ fun App(
                 )
                 Pushed.Mods -> ModsScreen(
                     repo = repo,
+                    settings = settings,
                     onBack = { pushed = null },
                 )
-                Pushed.Online -> OnlineScreen(engine = onlineEngine, repo = repo, onLaunch = onLaunch, onBack = { pushed = null })
                 Pushed.Touch -> TouchScreen(
                     settings = settings,
                     onEditor = { pushed = Pushed.TouchEditor },
                     onAppearance = { pushed = Pushed.TouchAppearance },
                     onAssets = { pushed = Pushed.TouchAssets },
                     onBack = { pushed = null },
+                    desktop = desktopUi,
                 )
                 Pushed.TouchEditor -> TouchEditorScreen(settings = settings, onBack = { pushed = Pushed.Touch })
                 Pushed.TouchAppearance -> TouchAppearanceScreen(settings = settings, onBack = { pushed = Pushed.Touch })
@@ -337,7 +349,7 @@ fun App(
             when (target) {
                 AppTab.Home -> HomeScreen(
                     repo = repo,
-                    onlineEngine = onlineEngine,
+                    language = settings.language,
                     revision = revision,
                     launching = launching,
                     wide = wide,
@@ -349,7 +361,6 @@ fun App(
                     },
                     onLogs = { goTo(AppTab.Logs) },
                     onSettings = { goTo(AppTab.Settings) },
-                    onOnline = { pushed = Pushed.Online },
                     onOpenUrl = onOpenUrl,
                     networkGranted = networkGranted,
                     onRequestNetwork = onRequestNetwork,
@@ -364,6 +375,7 @@ fun App(
                 )
                 AppTab.Mods -> ModsScreen(
                     repo = repo,
+                    settings = settings,
                     onBack = null,
                 )
                 AppTab.Logs -> LogsScreen(
@@ -499,6 +511,7 @@ private fun Onboarding(
     var progress by remember { mutableStateOf(0) }
     var log by remember { mutableStateOf(emptyList<String>()) }
     var keepScreenOn by remember { mutableStateOf(settings.keepScreenOn) }
+    var touchControls by remember { mutableStateOf(settings.touchAppearance.controls) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { post = latestBlogPost().getOrNull() }
 
@@ -648,8 +661,12 @@ private fun Onboarding(
                             onImport = ::import,
                         )
                         else -> OnboardingPreferences(
-                            keepScreenOn = keepScreenOn,
-                            onChange = { keepScreenOn = it },
+                            controls = touchControls,
+                            onControls = { chosen ->
+                                touchControls = chosen
+                                // Se guarda al elegir: así no se pierde aunque se cierre la app antes de terminar.
+                                settings.touchAppearance = settings.touchAppearance.copy(controls = chosen)
+                            },
                         )
                     }
                     Spacer(Modifier.height(16.dp))
@@ -664,10 +681,7 @@ private fun Onboarding(
                     when (step) {
                         0 -> step = 1
                         1 -> step = 2
-                        else -> {
-                            settings.keepScreenOn = keepScreenOn
-                            onFinish()
-                        }
+                        else -> onFinish()
                     }
                 },
             )
@@ -1366,7 +1380,7 @@ private fun OnboardingInstall(
 }
 
 @Composable
-private fun OnboardingPreferences(keepScreenOn: Boolean, onChange: (Boolean) -> Unit) {
+private fun OnboardingPreferences(controls: TouchControls, onControls: (TouchControls) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val display = reloadedDisplayFont()
     val t = LocalLauncherStrings.current
@@ -1389,39 +1403,12 @@ private fun OnboardingPreferences(keepScreenOn: Boolean, onChange: (Boolean) -> 
             ),
             color = scheme.onSurface,
         )
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = scheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, scheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(shape = RoundedCornerShape(12.dp), color = scheme.surfaceContainerHighest, modifier = Modifier.size(40.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.LightMode, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(20.dp))
-                    }
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(t.keepScreenOn, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        t.keepScreenOnSubtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurface,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Switch(checked = keepScreenOn, onCheckedChange = onChange)
-            }
-        }
         Text(
             t.touchControlsNote,
             style = MaterialTheme.typography.bodyMedium,
             color = scheme.onSurface,
         )
+        ControlsChoiceCards(selected = controls, onSelect = onControls)
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = scheme.surfaceContainerLow,
@@ -1479,34 +1466,6 @@ private fun OnboardingFooter(
     }
 }
 
-@Composable
-private fun OnlineStatusPill(enabled: Boolean) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = if (enabled) scheme.primary.copy(alpha = 0.22f) else scheme.onSurface.copy(alpha = 0.10f),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(if (enabled) scheme.primary else scheme.onSurfaceVariant),
-            )
-            Spacer(Modifier.width(5.dp))
-            Text(
-                if (enabled) "Activado" else "Desactivado",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (enabled) scheme.primary else scheme.onSurfaceVariant,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeScreen(
@@ -1519,20 +1478,18 @@ private fun HomeScreen(
     onLaunch: () -> Unit,
     onLogs: () -> Unit,
     onSettings: () -> Unit,
-    onOnline: () -> Unit,
     onOpenUrl: (String) -> Unit,
     networkGranted: Boolean,
     onRequestNetwork: () -> Unit,
     logo: Painter? = null,
-    onlineEngine: OnlineEngineStore? = null,
+    /** Idioma elegido en los ajustes: de él salen los textos de los avisos del inicio. */
+    language: String = "auto",
     updateManager: com.klisee.reloaded.gmk.update.UpdateManager? = null,
 ) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val liquid = LocalLiquidGlass.current
-    val onlineEnabled = remember(revision, onlineEngine) {
-        onlineEngine?.load()?.enabled == true
-    }
+    val strings = launcherStrings(language)
     var status by remember(revision) { mutableStateOf(repo.status()) }
     var busy by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf<Int?>(null) }
@@ -1595,6 +1552,9 @@ private fun HomeScreen(
     val installed = status as? GameStatus.Ready
     val downloadUrl = BLOG_DOWNLOAD_URL
     val postVersion = post?.version
+    // Mientras la versión instalada sea anterior a la 1.9.3: aviso arriba y «Importar y Actualizar».
+    val outdated = GameVersions.isOutdated(installed?.version)
+    val importLabel = if (outdated) strings.importAndUpdate else strings.importShort
 
     val news: @Composable () -> Unit = {
         if (liquid) {
@@ -1784,7 +1744,7 @@ private fun HomeScreen(
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                             Spacer(Modifier.width(7.dp))
-                            Text("Importar", color = MaterialTheme.colorScheme.primary)
+                            Text(importLabel, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -1807,7 +1767,7 @@ private fun HomeScreen(
                 ) {
                     Icon(Icons.Filled.FolderOpen, contentDescription = null, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(7.dp))
-                    Text("Importar")
+                    Text(importLabel)
                 }
             }
         }
@@ -1850,6 +1810,12 @@ private fun HomeScreen(
                     )
                 }
                 Column(Modifier.width(380.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (outdated) {
+                        UpdateGameBanner(
+                            strings = strings,
+                            onDownload = { downloadUrl?.let(onOpenUrl) },
+                        )
+                    }
                     DesktopHeroCard(
                         installed = installed,
                         launching = launching,
@@ -1859,8 +1825,8 @@ private fun HomeScreen(
                         onLaunch = onLaunch,
                         onDownload = { downloadUrl?.let(onOpenUrl) },
                         onImport = ::importGame,
-                        onOnline = onOnline,
-                        onlineEnabled = onlineEnabled,
+                        importLabel = importLabel,
+                        strings = strings,
                         onOpenUrl = onOpenUrl,
                     )
                 }
@@ -1924,6 +1890,12 @@ private fun HomeScreen(
                                 .padding(28.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
+                            if (outdated) {
+                                UpdateGameBanner(
+                                    strings = strings,
+                                    onDownload = { downloadUrl?.let(onOpenUrl) },
+                                )
+                            }
                             DiscordCommunityButton(onClick = { onOpenUrl(DISCORD_INVITE_URL) })
                             Text("Tu partida", style = MaterialTheme.typography.headlineSmall)
                             if (installed == null) {
@@ -1977,6 +1949,13 @@ private fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
                     Spacer(Modifier.height(4.dp))
+                    if (outdated) {
+                        UpdateGameBanner(
+                            strings = strings,
+                            onDownload = { downloadUrl?.let(onOpenUrl) },
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        )
+                    }
                     MaterialHomeHero(
                         logo = logo,
                         installed = installed,
@@ -1987,8 +1966,8 @@ private fun HomeScreen(
                         onLaunch = onLaunch,
                         onDownload = { downloadUrl?.let(onOpenUrl) },
                         onImport = ::importGame,
-                        onOnline = onOnline,
-                        onlineEnabled = onlineEnabled,
+                        importLabel = importLabel,
+                        strings = strings,
                         onOpenUrl = onOpenUrl,
                     )
                     news()
@@ -2073,8 +2052,8 @@ private fun MaterialHomeHero(
     onLaunch: () -> Unit,
     onDownload: () -> Unit,
     onImport: () -> Unit,
-    onOnline: () -> Unit,
-    onlineEnabled: Boolean = false,
+    importLabel: String,
+    strings: LauncherStrings,
     onOpenUrl: (String) -> Unit = {},
 ) {
     val canPlay = installed != null && !busy && !launching
@@ -2246,31 +2225,11 @@ private fun MaterialHomeHero(
                 ) {
                     Icon(Icons.Filled.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(7.dp))
-                    Text("Importar")
+                    Text(importLabel, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 16.sp)
                 }
             }
 
-            FilledTonalButton(
-                onClick = onOnline,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(17.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = .46f),
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-            ) {
-                Icon(Icons.Filled.Language, contentDescription = null, modifier = Modifier.size(19.dp))
-                Spacer(Modifier.width(9.dp))
-                Text("Reloaded Online", fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(8.dp))
-                OnlineStatusPill(onlineEnabled)
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .7f),
-                )
-            }
+            ZibelanOnlinePromo(strings = strings, onOpen = { onOpenUrl(ZIBELAN_ONLINE_URL) })
         }
     }
 }
@@ -2414,8 +2373,8 @@ private fun DesktopHeroCard(
     onLaunch: () -> Unit,
     onDownload: () -> Unit,
     onImport: () -> Unit,
-    onOnline: () -> Unit,
-    onlineEnabled: Boolean = false,
+    importLabel: String,
+    strings: LauncherStrings,
     onOpenUrl: (String) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -2570,31 +2529,11 @@ private fun DesktopHeroCard(
                 ) {
                     Icon(Icons.Filled.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(7.dp))
-                    Text("Importar")
+                    Text(importLabel, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 16.sp)
                 }
             }
 
-            FilledTonalButton(
-                onClick = onOnline,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(17.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = scheme.surface.copy(alpha = 0.46f),
-                    contentColor = scheme.onPrimaryContainer,
-                ),
-            ) {
-                Icon(Icons.Filled.Language, contentDescription = null, modifier = Modifier.size(19.dp))
-                Spacer(Modifier.width(9.dp))
-                Text("Reloaded Online", fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(8.dp))
-                OnlineStatusPill(onlineEnabled)
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = scheme.onPrimaryContainer.copy(alpha = 0.7f),
-                )
-            }
+            ZibelanOnlinePromo(strings = strings, onOpen = { onOpenUrl(ZIBELAN_ONLINE_URL) })
 
             Surface(
                 shape = RoundedCornerShape(14.dp),
@@ -3209,8 +3148,8 @@ private fun MaterialSettingsScreen(
                                 PcSettingsCard("Juego y contenido") {
                                     PcSettingRow(
                                         Icons.Filled.Build,
-                                        "Shaders",
-                                        "Activa o desactiva los shaders instalados",
+                                        launcherStrings(settings.language).shadersTitle,
+                                        launcherStrings(settings.language).shadersRowSubtitle,
                                         onClick = onMods,
                                     )
                                     PcSettingsDivider()
@@ -3528,8 +3467,8 @@ private fun MaterialSettingsScreen(
                 MaterialSettingDivider()
                 MaterialSettingRow(
                     icon = Icons.Filled.Build,
-                    title = "Shaders",
-                    subtitle = "Activa o desactiva los shaders instalados",
+                    title = launcherStrings(settings.language).shadersTitle,
+                    subtitle = launcherStrings(settings.language).shadersRowSubtitle,
                     iconContainer = MaterialTheme.colorScheme.secondaryContainer,
                     iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                     onClick = onMods,
@@ -4285,8 +4224,11 @@ private fun SpriteFrame(
 @Composable
 private fun ModsScreen(
     repo: GameStore,
+    settings: SettingsStore,
     onBack: (() -> Unit)?,
 ) {
+    val t = launcherStrings(settings.language)
+    val english = resolveLauncherLanguage(settings.language) == "en"
     var revision by remember { mutableStateOf(0) }
     var enabled by remember(revision) { mutableStateOf(repo.modsEnabled()) }
     val mods = remember(revision) { repo.mods() }
@@ -4296,7 +4238,7 @@ private fun ModsScreen(
         topBar = {
             TopAppBar(
                 colors = reloadedTopBarColors(),
-                title = { Text("Shaders", modifier = Modifier.padding(start = 2.dp)) },
+                title = { Text(t.shadersTitle, modifier = Modifier.padding(start = 2.dp)) },
                 navigationIcon = { onBack?.let { ReloadedBackButton(it) } },
             )
         },
@@ -4307,11 +4249,11 @@ private fun ModsScreen(
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            SettingsGroup("General") {
+            SettingsGroup(t.shadersGeneral) {
                 SwitchRow(
                     icon = Icons.Filled.Build,
-                    title = "Activar shaders",
-                    subtitle = if (enabled) "Los shaders se cargan al iniciar el juego" else "El juego arranca sin shaders",
+                    title = t.shadersEnableTitle,
+                    subtitle = if (enabled) t.shadersEnabledBody else t.shadersDisabledBody,
                     checked = enabled,
                     items = 1,
                     index = 0,
@@ -4324,16 +4266,17 @@ private fun ModsScreen(
             }
             if (enabled) {
                 if (mods.isEmpty()) {
-                    Text("No hay shaders instalados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t.shadersNone, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    SettingsGroup("Instalados") {
+                    SettingsGroup(t.shadersInstalled) {
                         mods.forEachIndexed { index, mod ->
                             SwitchRow(
                                 icon = Icons.Filled.Build,
-                                title = mod.name,
+                                title = if (english) mod.nameEn.ifBlank { mod.name } else mod.name,
                                 subtitle = buildString {
-                                    if (mod.author.isNotBlank()) append("De ${mod.author}. ")
-                                    append(mod.description.ifBlank { mod.id })
+                                    if (mod.author.isNotBlank()) append(t.shadersBy(mod.author)).append(' ')
+                                    val description = if (english) mod.descriptionEn.ifBlank { mod.description } else mod.description
+                                    append(description.ifBlank { mod.id })
                                 },
                                 checked = mod.enabled,
                                 items = mods.size,
@@ -4360,7 +4303,10 @@ private fun TouchScreen(
     onAppearance: () -> Unit,
     onAssets: () -> Unit,
     onBack: () -> Unit,
+    /** En PC no se elige entre controles del launcher y oficiales: es una opción solo de móvil. */
+    desktop: Boolean = false,
 ) {
+    val t = launcherStrings(settings.language)
     var appearance by remember { mutableStateOf(settings.touchAppearance) }
     var move by remember { mutableStateOf(settings.moveMode) }
     var scale by remember { mutableStateOf(settings.touchScale) }
@@ -4378,7 +4324,7 @@ private fun TouchScreen(
         topBar = {
             TopAppBar(
                 colors = reloadedTopBarColors(),
-                title = { Text("Controles tactiles") },
+                title = { Text(t.touchScreenTitle) },
                 navigationIcon = { ReloadedBackButton(onBack) },
             )
         },
@@ -4388,42 +4334,37 @@ private fun TouchScreen(
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            SettingsGroup("Controles") {
-                TouchControls.entries.forEachIndexed { index, controls ->
-                    ChoiceRow(
-                        icon = Icons.Filled.VideogameAsset,
-                        title = controls.title,
-                        subtitle = when (controls) {
-                            TouchControls.DEFAULT ->
-                                "Nuestra implementación de los controles táctiles para Pokémon Reloaded, " +
-                                    "útiles y funcionales, a los que mucha gente ya está acostumbrada"
-                            TouchControls.OFFICIAL ->
-                                "Los controles que usa la versión oficial de Android, y como debería " +
-                                    "funcionar el juego"
-                        },
-                        selected = appearance.controls == controls,
-                        items = TouchControls.entries.size,
-                        index = index,
-                    ) { saveAppearance(appearance.copy(controls = controls)) }
-                }
+            if (!desktop) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    t.controlsGroup,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+                ControlsChoiceCards(
+                    selected = appearance.controls,
+                    onSelect = { chosen -> saveAppearance(appearance.copy(controls = chosen)) },
+                    t = t,
+                )
             }
 
             // Cruceta o joystick solo tiene sentido con los controles del launcher: los oficiales
             // los dibuja el juego y su forma no se puede cambiar desde aquí.
             if (appearance.controls == TouchControls.DEFAULT) {
-                SettingsGroup("Movimiento") {
+                SettingsGroup(t.movementGroup) {
                     ChoiceRow(
                         icon = Icons.Filled.SportsEsports,
-                        title = "Joystick",
-                        subtitle = "Palanca analógica: mueve en cualquier dirección",
+                        title = t.joystickTitle,
+                        subtitle = t.joystickBody,
                         selected = move == "joystick",
                         items = 2,
                         index = 0,
                     ) { move = "joystick"; settings.moveMode = move }
                     ChoiceRow(
                         icon = Icons.Filled.SportsEsports,
-                        title = "Cruceta",
-                        subtitle = "Cruceta de cuatro direcciones, con vibración al marcar",
+                        title = t.dpadTitle,
+                        subtitle = t.dpadBody,
                         selected = move == "dpad",
                         items = 2,
                         index = 1,
@@ -4434,10 +4375,10 @@ private fun TouchScreen(
             // La transparencia, el tamaño y los editores solo afectan a los controles del launcher.
             // Con los oficiales los dibuja el juego y estos ajustes no se aplicarían.
             if (appearance.controls == TouchControls.DEFAULT) {
-                SettingsGroup("Transparencia y tamaño") {
+                SettingsGroup(t.sizeGroup) {
                     SliderRow(
                         icon = Icons.Filled.Opacity,
-                        title = "Opacidad de los botones",
+                        title = t.opacityTitle,
                         subtitle = "${(opacity * 100).roundToInt()} %",
                         value = opacity,
                         items = 2,
@@ -4445,7 +4386,7 @@ private fun TouchScreen(
                     ) { opacity = it; settings.touchOpacity = it }
                     SliderRow(
                         icon = Icons.Filled.Fullscreen,
-                        title = "Tamaño de los botones",
+                        title = t.scaleTitle,
                         subtitle = "${(scale * 100).roundToInt()} %",
                         value = scale,
                         items = 2,
@@ -4453,27 +4394,27 @@ private fun TouchScreen(
                     ) { scale = it; settings.touchScale = it }
                 }
 
-                SettingsGroup("Editores") {
+                SettingsGroup(t.editorsGroup) {
                     NavRow(
                         icon = Icons.Filled.Tune,
-                        title = "Posiciones y tamaño",
-                        subtitle = "Arrastra y redimensiona por perfil (Exploración, Combate...)",
+                        title = t.layoutEditorTitle,
+                        subtitle = t.layoutEditorBody,
                         items = 3,
                         index = 0,
                         onClick = onEditor,
                     )
                     NavRow(
                         icon = Icons.Filled.VideogameAsset,
-                        title = "Sprites y paquetes",
-                        subtitle = "Cambia la imagen de un botón o importa un pack",
+                        title = t.spritePacksTitle,
+                        subtitle = t.spritePacksBody,
                         items = 3,
                         index = 1,
                         onClick = onAssets,
                     )
                     NavRow(
                         icon = Icons.Filled.Settings,
-                        title = "Sprites y colores",
-                        subtitle = "Cambia la imagen de un botón, el color o la vibración",
+                        title = t.spriteColorsTitle,
+                        subtitle = t.spriteColorsBody,
                         items = 3,
                         index = 2,
                         onClick = onAppearance,
@@ -4483,11 +4424,8 @@ private fun TouchScreen(
 
             Text(
                 when (appearance.controls) {
-                    TouchControls.DEFAULT ->
-                        "Los controles los dibuja el launcher. Los cambios se aplican al volver a entrar al juego."
-                    TouchControls.OFFICIAL ->
-                        "Los controles los dibuja el propio juego. El launcher no pinta ninguno, así que la " +
-                            "personalización no se aplica."
+                    TouchControls.DEFAULT -> t.launcherControlsNote
+                    TouchControls.OFFICIAL -> t.officialControlsNote
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -4865,424 +4803,6 @@ private fun LogsScreen(repo: GameStore, revision: Int, onSettings: () -> Unit, o
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun OnlineScreen(
-    engine: OnlineEngineStore?,
-    repo: GameStore,
-    onLaunch: () -> Unit,
-    onBack: () -> Unit,
-) {
-    var config by remember(engine) {
-        mutableStateOf((engine?.load() ?: OnlineEngineConfig()).normalized().withProtocol(OnlineEngineConfig.PROTOCOL_ZIBELAN))
-    }
-    var error by remember { mutableStateOf<String?>(null) }
-    var statusText by remember { mutableStateOf("Leyendo el estado del motor…") }
-    var statusNonce by remember { mutableStateOf(0) }
-    var saved by remember { mutableStateOf(false) }
-    val installed = remember { repo.status() is GameStatus.Ready }
-    val scheme = MaterialTheme.colorScheme
-    val display = reloadedDisplayFont()
-    val haptics = rememberInterfaceHaptics()
-
-    LaunchedEffect(statusNonce) {
-        statusText = withContext(Dispatchers.IO) { onlineEngineEvents(readLog(repo)) }
-    }
-
-    val stateLabel = when {
-        engine == null -> "No disponible en esta plataforma"
-        !installed -> "Juego no instalado"
-        !config.enabled -> "Desactivado"
-        else -> "Activado"
-    }
-    val stateColor = when {
-        engine == null || !installed -> scheme.error
-        config.enabled -> scheme.primary
-        else -> scheme.outline
-    }
-
-    fun store(update: OnlineEngineConfig, launch: Boolean = false) {
-        val store = engine ?: return
-        val next = update.normalized()
-        if (launch && !installed) {
-            error = "Primero instala el juego para jugar en línea."
-            return
-        }
-        store.save(next).fold(
-            onSuccess = {
-                config = next
-                error = null
-                saved = true
-                if (launch) onLaunch()
-            },
-            onFailure = { error = it.message ?: "No pude guardar la configuración." },
-        )
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                colors = reloadedTopBarColors(),
-                title = {
-                    Text(
-                        "Reloaded Online",
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 2.dp),
-                    )
-                },
-                navigationIcon = { CircleBackButton(onBack) },
-            )
-        },
-        contentWindowInsets = WindowInsets(0.dp),
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(bottom = BottomNavSpace),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(4.dp))
-
-            // === Tarjeta principal con estado ===
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = if (config.enabled) scheme.primaryContainer else scheme.surfaceContainerLow,
-                border = BorderStroke(
-                    1.dp,
-                    if (config.enabled) scheme.primary.copy(alpha = 0.45f) else scheme.outlineVariant,
-                ),
-                modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
-            ) {
-                Column(Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = CircleShape,
-                            color = if (config.enabled) {
-                                scheme.primary.copy(alpha = 0.20f)
-                            } else {
-                                scheme.surfaceContainerHighest
-                            },
-                            modifier = Modifier.size(72.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Filled.Language,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(34.dp),
-                                    tint = if (config.enabled) scheme.primary else scheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(18.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "Reloaded Online",
-                                style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontFamily = display,
-                                    fontWeight = FontWeight.Black,
-                                ),
-                                color = if (config.enabled) scheme.onPrimaryContainer else scheme.onSurface,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                "Mundo compartido",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (config.enabled) {
-                                    scheme.onPrimaryContainer.copy(alpha = 0.7f)
-                                } else {
-                                    scheme.onSurfaceVariant
-                                },
-                            )
-                        }
-                    }
-
-                    Text(
-                        "Juega con otras personas en el mismo mapa. El motor dibuja a los demás jugadores y mantiene el mundo sincronizado.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (config.enabled) {
-                            scheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        } else {
-                            scheme.onSurfaceVariant
-                        },
-                    )
-
-                    HorizontalDivider(
-                        color = if (config.enabled) {
-                            scheme.onPrimaryContainer.copy(alpha = 0.15f)
-                        } else {
-                            scheme.outlineVariant.copy(alpha = 0.6f)
-                        },
-                    )
-
-                    // Estado + interruptor grande
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(stateColor),
-                                )
-                                Spacer(Modifier.width(9.dp))
-                                Text(
-                                    stateLabel,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (config.enabled) scheme.onPrimaryContainer else scheme.onSurface,
-                                )
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                if (config.enabled) {
-                                    "Se conectará automáticamente al abrir el juego."
-                                } else {
-                                    "Actívalo para conectar al iniciar el juego."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (config.enabled) {
-                                    scheme.onPrimaryContainer.copy(alpha = 0.7f)
-                                } else {
-                                    scheme.onSurfaceVariant
-                                },
-                            )
-                        }
-                        Spacer(Modifier.width(16.dp))
-                        Switch(
-                            checked = config.enabled,
-                            onCheckedChange = {
-                                haptics.confirm()
-                                store(config.copy(enabled = it))
-                            },
-                            modifier = Modifier.scale(1.15f),
-                        )
-                    }
-                }
-            }
-
-            // === Nombre personalizado ===
-            Column(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    "TU NOMBRE EN EL MUNDO",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                )
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = scheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, scheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Filled.Person,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = scheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.width(14.dp))
-                        BasicTextField(
-                            value = config.name,
-                            onValueChange = {
-                                config = config.copy(name = it.take(16))
-                                saved = false
-                            },
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.titleMedium.copy(color = scheme.onSurface),
-                            cursorBrush = SolidColor(scheme.primary),
-                            modifier = Modifier.weight(1f).padding(vertical = 12.dp),
-                            decorationBox = { inner ->
-                                if (config.name.isBlank()) {
-                                    Text(
-                                        "Escribe tu nombre…",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = scheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                    )
-                                }
-                                inner()
-                            },
-                        )
-                        Text(
-                            "${config.name.length}/16",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = scheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Text(
-                    "Así te verán los demás jugadores. Se guarda al instante.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
-
-            // === Estado guardado / error ===
-            if (error != null) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = scheme.errorContainer,
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
-                ) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Info, contentDescription = null, tint = scheme.onErrorContainer, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(error!!, style = MaterialTheme.typography.bodySmall, color = scheme.onErrorContainer)
-                    }
-                }
-            } else if (saved) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Filled.Check, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "Cambios guardados",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = scheme.primary,
-                    )
-                }
-            }
-
-            // === Botones ===
-            Column(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Button(
-                    onClick = { haptics.confirm(); store(config, launch = true) },
-                    enabled = installed && engine != null,
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = scheme.primaryFixed,
-                        contentColor = scheme.onPrimaryFixed,
-                    ),
-                ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(9.dp))
-                    Text(
-                        "Guardar y jugar",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                OutlinedButton(
-                    onClick = { store(config) },
-                    enabled = engine != null,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    Text("Guardar sin jugar")
-                }
-                if (!installed) {
-                    Text(
-                        "Instala el juego para poder jugar en línea.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.error,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-
-            // === Detalles técnicos (plegables) ===
-            var showDetails by remember { mutableStateOf(false) }
-            Column(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                TextButton(
-                    onClick = { showDetails = !showDetails },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(
-                        if (showDetails) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (showDetails) "Ocultar detalles" else "Detalles técnicos")
-                }
-                AnimatedVisibility(visible = showDetails) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = scheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, scheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "Últimos eventos del motor",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(onClick = { statusNonce++ }) {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text("Actualizar", style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                            Text(
-                                statusText,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                color = scheme.onSurfaceVariant,
-                            )
-                            HorizontalDivider()
-                            Text(
-                                "Servidor: ${if (config.server == OnlineEngineConfig.DEFAULT_ZIBELAN_SERVER) "comunitario de Zibelan" else "personalizado"} · Sala: ${config.room.ifBlank { "mundo" }}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-
-            Text(
-                "El servidor Zibelan lo aloja la comunidad. Reloaded Online solo guarda tu nombre y la conexión; el motor nativo se encarga del resto.",
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            )
-        }
-    }
-}
-
-private fun onlineEngineEvents(log: String): String {
-    val events = log.lineSequence()
-        .map { it.trim() }
-        .filter { line ->
-            line.contains("[reloaded-online]") ||
-                line.contains("[bridge]") ||
-                line.contains("[online-menu]")
-        }
-        .map { if (it.length > 220) it.takeLast(220) else it }
-        .toList()
-    return if (events.isEmpty()) {
-        "Sin eventos online recientes. El motor los escribe al conectar."
-    } else {
-        events.takeLast(4).joinToString("\n")
     }
 }
 

@@ -178,7 +178,7 @@ actual fun TouchAssetsScreen(
             }
             Text("Importar y exportar controles", style = MaterialTheme.typography.titleLarge)
             Text(
-                "El ZIP incluye posiciones, tamaños, visibilidad, estilo, color, opacidad y sprites. Las partidas no forman parte del paquete.",
+                "El ZIP incluye posiciones, tamaños, visibilidad, estilo, color, opacidad y sprites. Las partidas no forman parte del paquete. También se pueden importar los paquetes exportados desde Pokémon Reloaded Android.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

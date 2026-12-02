@@ -61,7 +61,7 @@ class JvmGameStore(private val delegate: GameRepository) : GameStore {
     override fun modsEnabled(): Boolean = delegate.modsEnabled()
 
     override fun mods(): List<ModEntry> = delegate.mods().map {
-        ModEntry(it.id, it.name, it.version, it.author, it.description, it.enabled)
+        ModEntry(it.id, it.name, it.version, it.author, it.description, it.enabled, it.nameEn, it.descriptionEn)
     }
 
     override fun setModsEnabled(enabled: Boolean) = delegate.setModsEnabled(enabled)

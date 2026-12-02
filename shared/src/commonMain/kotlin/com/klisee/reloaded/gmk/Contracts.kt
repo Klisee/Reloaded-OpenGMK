@@ -39,6 +39,9 @@ data class ModEntry(
     val author: String,
     val description: String,
     val enabled: Boolean,
+    /** Nombre y descripción en inglés (`name_en` y `description_en` del manifiesto). */
+    val nameEn: String = "",
+    val descriptionEn: String = "",
 )
 
 interface SettingsStore {

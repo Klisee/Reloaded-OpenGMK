@@ -145,8 +145,10 @@ pub const CLASSIC_CONTROLS: &[Control] = &[
     Control { name: "o", key: Key::O, shape: Shape::Circle { cx: 0.372, cy: 0.145, r: 0.022 }, label: Label::Text("O"), contexts: WORLD | BATTLE | SAFARI },
     Control { name: "m", key: Key::M, shape: Shape::Circle { cx: 0.444, cy: 0.145, r: 0.022 }, label: Label::Text("M"), contexts: WORLD | BATTLE | SAFARI },
     Control { name: "e", key: Key::E, shape: Shape::Circle { cx: 0.516, cy: 0.145, r: 0.022 }, label: Label::Text("E"), contexts: WORLD | BATTLE | SAFARI },
-    Control { name: "chat", key: Key::T, shape: Shape::Circle { cx: 0.588, cy: 0.145, r: 0.022 }, label: Label::Text("Chat"), contexts: WORLD | BATTLE | SAFARI },
-    Control { name: "g", key: Key::G, shape: Shape::Circle { cx: 0.804, cy: 0.055, r: 0.020 }, label: Label::Text("G"), contexts: WORLD },
+    // Se llama "t", como en la app de Android: el sprite (t.png), la posición por defecto y los
+    // sprites por perfil se buscan por ese nombre. Con otro nombre salía un círculo con texto.
+    Control { name: "t", key: Key::T, shape: Shape::Circle { cx: 0.588, cy: 0.145, r: 0.022 }, label: Label::Text("Chat"), contexts: WORLD | BATTLE | SAFARI },
+    Control { name: "g", key: Key::G, shape: Shape::Circle { cx: 0.500, cy: 0.500, r: 0.028 }, label: Label::Text("G"), contexts: 0 },
     Control { name: "l", key: Key::L, shape: Shape::Circle { cx: 0.660, cy: 0.145, r: 0.022 }, label: Label::Text("L"), contexts: WORLD | BATTLE | SAFARI },
     Control { name: "p", key: Key::P, shape: Shape::Circle { cx: 0.732, cy: 0.145, r: 0.022 }, label: Label::Text("P"), contexts: WORLD | BATTLE | SAFARI },
     // Main actions, in the diamond a gamepad's face buttons use: the main one at the bottom, cancel
@@ -218,8 +220,10 @@ pub const NEW_CONTROLS: &[Control] = &[
     Control { name: "o", key: Key::O, shape: Shape::Circle { cx: 0.372, cy: 0.145, r: 0.022 }, label: Label::Text("O"), contexts: WORLD | BATTLE | SAFARI },
     Control { name: "m", key: Key::M, shape: Shape::Circle { cx: 0.444, cy: 0.145, r: 0.022 }, label: Label::Text("M"), contexts: WORLD | BATTLE | SAFARI },
     Control { name: "e", key: Key::E, shape: Shape::Circle { cx: 0.516, cy: 0.145, r: 0.022 }, label: Label::Text("E"), contexts: WORLD | BATTLE | SAFARI },
-    Control { name: "chat", key: Key::T, shape: Shape::Circle { cx: 0.588, cy: 0.145, r: 0.022 }, label: Label::Text("Chat"), contexts: WORLD | BATTLE | SAFARI },
-    Control { name: "g", key: Key::G, shape: Shape::Circle { cx: 0.804, cy: 0.055, r: 0.020 }, label: Label::Text("G"), contexts: WORLD },
+    // Se llama "t", como en la app de Android: el sprite (t.png), la posición por defecto y los
+    // sprites por perfil se buscan por ese nombre. Con otro nombre salía un círculo con texto.
+    Control { name: "t", key: Key::T, shape: Shape::Circle { cx: 0.588, cy: 0.145, r: 0.022 }, label: Label::Text("Chat"), contexts: WORLD | BATTLE | SAFARI },
+    Control { name: "g", key: Key::G, shape: Shape::Circle { cx: 0.500, cy: 0.500, r: 0.028 }, label: Label::Text("G"), contexts: 0 },
     Control { name: "l", key: Key::L, shape: Shape::Circle { cx: 0.660, cy: 0.145, r: 0.022 }, label: Label::Text("L"), contexts: WORLD | BATTLE | SAFARI },
     Control { name: "p", key: Key::P, shape: Shape::Circle { cx: 0.732, cy: 0.145, r: 0.022 }, label: Label::Text("P"), contexts: WORLD | BATTLE | SAFARI },
     // Main actions, in the diamond a gamepad's face buttons use: the main one at the bottom, cancel
@@ -488,7 +492,7 @@ pub fn load_layout(text: &str) {
             };
             let name = if fields[1] == JOYSTICK_NAME && context & (WORLD | BATTLE | CHOICE | MENU_NAV) != 0 {
                 JOYSTICK_NAME
-            } else if let Some(c) = CLASSIC_CONTROLS.iter().find(|c| c.name == fields[1]) {
+            } else if let Some(c) = CLASSIC_CONTROLS.iter().find(|c| c.name == if fields[1] == "chat" { "t" } else { fields[1] }) {
                 c.name
             } else { continue };
             let (Ok(x), Ok(y), Ok(scale)) = (fields[2].parse::<f32>(), fields[3].parse::<f32>(), fields[4].parse::<f32>()) else { continue };
@@ -513,6 +517,7 @@ fn profile_default(name: &str, context: u8) -> Option<LayoutOverride> {
         (WORLD, "o") => ("o", 0.372, 0.050),
         (WORLD, "m") => ("m", 0.444, 0.050),
         (WORLD, "e") => ("e", 0.516, 0.050),
+        // La fila de arriba, en el orden de la versión de Android: PKM, O, M, E, chat, L y P, seguidos.
         (WORLD, "t") => ("t", 0.588, 0.050),
         (WORLD, "l") => ("l", 0.660, 0.050),
         (WORLD, "p") => ("p", 0.732, 0.050),

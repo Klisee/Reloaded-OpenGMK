@@ -62,16 +62,38 @@ object EngineConfig {
         TouchSpriteRuntime.writeRuntime(root, assets, settings.touchSprites)
     }
 
+    /**
+     * Añade a un manifiesto ya instalado los textos en inglés que le falten. Solo añade esas
+     * claves: el interruptor y los ajustes que haya tocado el jugador no se pisan.
+     */
+    private fun backfillEnglish(target: File, builtin: String) {
+        fun pairs(text: String) = text.lines().mapNotNull { line ->
+            val clean = line.trim()
+            if (clean.isEmpty() || clean.startsWith("#") || clean.startsWith(";") || !clean.contains('=')) null
+            else clean.substringBefore('=').trim().lowercase() to clean.substringAfter('=').trim()
+        }
+        val current = target.readText()
+        val have = pairs(current).map { it.first }.toSet()
+        val missing = pairs(builtin).filter { (key, value) -> key in ENGLISH_KEYS && key !in have && value.isNotEmpty() }
+        if (missing.isEmpty()) return
+        val separator = if (current.endsWith("\n")) "" else "\n"
+        target.writeText(current + separator + missing.joinToString("") { (key, value) -> "$key=$value\n" })
+    }
+
+    private val ENGLISH_KEYS = setOf("name_en", "description_en")
+
     /** Deja los shaders incluidos (CRT y Game Boy) en la carpeta del juego. No pisa los que ya existen. */
     private fun installBuiltInShaders(root: File, assets: AssetManager) {
         val ids = runCatching { assets.list("mods")?.toList() }.getOrNull().orEmpty()
         for (id in ids) {
             val target = File(root, "game/mods/$id/mod.ini")
-            if (target.isFile) continue
             runCatching {
-                target.parentFile?.mkdirs()
-                assets.open("mods/$id/mod.ini").use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
+                val builtin = assets.open("mods/$id/mod.ini").use { it.readBytes().toString(Charsets.UTF_8) }
+                if (!target.isFile) {
+                    target.parentFile?.mkdirs()
+                    target.writeText(builtin)
+                } else {
+                    backfillEnglish(target, builtin)
                 }
             }
         }
