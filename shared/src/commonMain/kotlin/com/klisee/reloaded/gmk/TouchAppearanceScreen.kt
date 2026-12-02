@@ -87,7 +87,11 @@ fun TouchAppearanceScreen(settings: SettingsStore, onBack: () -> Unit) {
                 }
             }
             Text(
-                "Moderno usa los sprites semitransparentes; Clásico, los botones suaves con anillos.",
+                when (appearance.style) {
+                    TouchStyle.ORIGINAL -> "Los sprites del propio juego, semitransparentes."
+                    TouchStyle.MINIMAL -> "Botones suaves con anillos y etiquetas limpias."
+                    TouchStyle.PIXEL -> "Botones con relieve, al estilo Pixel."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

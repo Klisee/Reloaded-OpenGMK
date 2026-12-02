@@ -303,6 +303,14 @@ fn load_touch() {
                     crate::touch_controls::set_sprite_opacity(opacity);
                 }
             },
+            // Interfaz tactil del propio juego (1.9.3). Apagada por defecto: el launcher ya dibuja
+            // los suyos y encenderla a la vez los pondria uno sobre otro.
+            "game_overlay" => crate::game_touch::set_enabled(value == "1" || value == "true"),
+            "game_overlay_alpha" => {
+                if let Ok(alpha) = value.parse::<f32>() {
+                    crate::game_touch::set_alpha(alpha);
+                }
+            },
             _ => {
                 if let Some(target) = name.strip_prefix("pos.") {
                     let mut parts = value.split(',');

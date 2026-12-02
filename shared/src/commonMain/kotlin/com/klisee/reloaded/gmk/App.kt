@@ -302,7 +302,6 @@ fun App(
                 )
                 Pushed.Mods -> ModsScreen(
                     repo = repo,
-                    onPickZip = onPickZip,
                     onBack = { pushed = null },
                 )
                 Pushed.Online -> OnlineScreen(engine = onlineEngine, repo = repo, onLaunch = onLaunch, onBack = { pushed = null })
@@ -365,7 +364,6 @@ fun App(
                 )
                 AppTab.Mods -> ModsScreen(
                     repo = repo,
-                    onPickZip = onPickZip,
                     onBack = null,
                 )
                 AppTab.Logs -> LogsScreen(
@@ -3101,7 +3099,7 @@ private fun MaterialSettingsScreen(
     if (desktop) {
         var section by remember { mutableStateOf(0) }
         val sections = listOf(
-            Triple("Juego", Icons.Filled.VideogameAsset, "Instalación, idioma, mods y partidas"),
+            Triple("Juego", Icons.Filled.VideogameAsset, "Instalación, idioma, shaders y partidas"),
             Triple("Apariencia", Icons.Filled.Palette, "Temas, resolución y pantalla"),
             Triple("Controles", Icons.Filled.SportsEsports, "Controles táctiles, mando y FPS"),
             Triple("Sistema", Icons.Filled.Settings, "Actualizaciones y registros"),
@@ -3211,8 +3209,8 @@ private fun MaterialSettingsScreen(
                                 PcSettingsCard("Juego y contenido") {
                                     PcSettingRow(
                                         Icons.Filled.Build,
-                                        "Gestionar mods",
-                                        "Activa o desactiva los mods instalados",
+                                        "Shaders",
+                                        "Activa o desactiva los shaders instalados",
                                         onClick = onMods,
                                     )
                                     PcSettingsDivider()
@@ -3530,8 +3528,8 @@ private fun MaterialSettingsScreen(
                 MaterialSettingDivider()
                 MaterialSettingRow(
                     icon = Icons.Filled.Build,
-                    title = "Gestionar mods",
-                    subtitle = "Activa o desactiva los mods instalados",
+                    title = "Shaders",
+                    subtitle = "Activa o desactiva los shaders instalados",
                     iconContainer = MaterialTheme.colorScheme.secondaryContainer,
                     iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                     onClick = onMods,
@@ -4287,20 +4285,18 @@ private fun SpriteFrame(
 @Composable
 private fun ModsScreen(
     repo: GameStore,
-    onPickZip: ((PickedFile?) -> Unit) -> Unit,
     onBack: (() -> Unit)?,
 ) {
     var revision by remember { mutableStateOf(0) }
     var enabled by remember(revision) { mutableStateOf(repo.modsEnabled()) }
     val mods = remember(revision) { repo.mods() }
-    val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 colors = reloadedTopBarColors(),
-                title = { Text("Mods", modifier = Modifier.padding(start = 2.dp)) },
+                title = { Text("Shaders", modifier = Modifier.padding(start = 2.dp)) },
                 navigationIcon = { onBack?.let { ReloadedBackButton(it) } },
             )
         },
@@ -4314,8 +4310,8 @@ private fun ModsScreen(
             SettingsGroup("General") {
                 SwitchRow(
                     icon = Icons.Filled.Build,
-                    title = "Activar mods",
-                    subtitle = if (enabled) "Los mods se cargan al iniciar el juego" else "El juego arranca sin mods",
+                    title = "Activar shaders",
+                    subtitle = if (enabled) "Los shaders se cargan al iniciar el juego" else "El juego arranca sin shaders",
                     checked = enabled,
                     items = 1,
                     index = 0,
@@ -4326,24 +4322,9 @@ private fun ModsScreen(
                     },
                 )
             }
-            Button(
-                onClick = {
-                    onPickZip { file ->
-                        if (file == null) return@onPickZip
-                        scope.launch {
-                            val result = withContext(Dispatchers.IO) { repo.importMod(file) }
-                            revision++
-                            snackbar.showSnackbar(result.fold({ "Mod instalado." }, { "No pude importar: ${it.message}" }))
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.extraLarge,
-            ) { Text("Importar mod .zip") }
-
             if (enabled) {
                 if (mods.isEmpty()) {
-                    Text("No hay mods instalados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("No hay shaders instalados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     SettingsGroup("Instalados") {
                         mods.forEachIndexed { index, mod ->
@@ -4388,14 +4369,9 @@ private fun TouchScreen(
     fun saveAppearance(next: TouchAppearance) {
         appearance = next
         settings.touchAppearance = next
-        settings.touchStyle = if (next.style == TouchStyle.ORIGINAL) "modern" else "classic"
-        if (next.style == TouchStyle.ORIGINAL) {
-            move = "joystick"
-            settings.moveMode = move
-        } else {
-            move = "dpad"
-            settings.moveMode = move
-        }
+        // El estilo solo cambia la imagen de los botones del launcher; no toca el movimiento.
+        // Antes, elegir "Original" forzaba el joystick y el resto forzaba la cruceta, de modo que
+        // el ajuste de Movimiento parecía no guardarse.
     }
 
     Scaffold(
@@ -4412,7 +4388,29 @@ private fun TouchScreen(
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            if (appearance.style != TouchStyle.ORIGINAL) {
+            SettingsGroup("Controles") {
+                TouchControls.entries.forEachIndexed { index, controls ->
+                    ChoiceRow(
+                        icon = Icons.Filled.VideogameAsset,
+                        title = controls.title,
+                        subtitle = when (controls) {
+                            TouchControls.DEFAULT ->
+                                "Nuestra implementación de los controles táctiles para Pokémon Reloaded, " +
+                                    "útiles y funcionales, a los que mucha gente ya está acostumbrada"
+                            TouchControls.OFFICIAL ->
+                                "Los controles que usa la versión oficial de Android, y como debería " +
+                                    "funcionar el juego"
+                        },
+                        selected = appearance.controls == controls,
+                        items = TouchControls.entries.size,
+                        index = index,
+                    ) { saveAppearance(appearance.copy(controls = controls)) }
+                }
+            }
+
+            // Cruceta o joystick solo tiene sentido con los controles del launcher: los oficiales
+            // los dibuja el juego y su forma no se puede cambiar desde aquí.
+            if (appearance.controls == TouchControls.DEFAULT) {
                 SettingsGroup("Movimiento") {
                     ChoiceRow(
                         icon = Icons.Filled.SportsEsports,
@@ -4433,71 +4431,64 @@ private fun TouchScreen(
                 }
             }
 
-            SettingsGroup("Estilo visual") {
-                TouchStyle.entries.forEachIndexed { index, style ->
-                    ChoiceRow(
+            // La transparencia, el tamaño y los editores solo afectan a los controles del launcher.
+            // Con los oficiales los dibuja el juego y estos ajustes no se aplicarían.
+            if (appearance.controls == TouchControls.DEFAULT) {
+                SettingsGroup("Transparencia y tamaño") {
+                    SliderRow(
+                        icon = Icons.Filled.Opacity,
+                        title = "Opacidad de los botones",
+                        subtitle = "${(opacity * 100).roundToInt()} %",
+                        value = opacity,
+                        items = 2,
+                        index = 0,
+                    ) { opacity = it; settings.touchOpacity = it }
+                    SliderRow(
+                        icon = Icons.Filled.Fullscreen,
+                        title = "Tamaño de los botones",
+                        subtitle = "${(scale * 100).roundToInt()} %",
+                        value = scale,
+                        items = 2,
+                        index = 1,
+                    ) { scale = it; settings.touchScale = it }
+                }
+
+                SettingsGroup("Editores") {
+                    NavRow(
+                        icon = Icons.Filled.Tune,
+                        title = "Posiciones y tamaño",
+                        subtitle = "Arrastra y redimensiona por perfil (Exploración, Combate...)",
+                        items = 3,
+                        index = 0,
+                        onClick = onEditor,
+                    )
+                    NavRow(
                         icon = Icons.Filled.VideogameAsset,
-                        title = style.title,
-                        subtitle = when (style) {
-                            TouchStyle.ORIGINAL -> "Sprites originales del juego"
-                            TouchStyle.MINIMAL -> "Botones suaves con anillos y etiquetas limpias"
-                            TouchStyle.PIXEL -> "Botones con relieve estilo Pixel"
-                        },
-                        selected = appearance.style == style,
-                        items = TouchStyle.entries.size,
-                        index = index,
-                    ) { saveAppearance(appearance.copy(style = style)) }
+                        title = "Sprites y paquetes",
+                        subtitle = "Cambia la imagen de un botón o importa un pack",
+                        items = 3,
+                        index = 1,
+                        onClick = onAssets,
+                    )
+                    NavRow(
+                        icon = Icons.Filled.Settings,
+                        title = "Sprites y colores",
+                        subtitle = "Cambia la imagen de un botón, el color o la vibración",
+                        items = 3,
+                        index = 2,
+                        onClick = onAppearance,
+                    )
                 }
             }
 
-            SettingsGroup("Transparencia y tamaño") {
-                SliderRow(
-                    icon = Icons.Filled.Opacity,
-                    title = "Opacidad de los botones",
-                    subtitle = "${(opacity * 100).roundToInt()} %",
-                    value = opacity,
-                    items = 2,
-                    index = 0,
-                ) { opacity = it; settings.touchOpacity = it }
-                SliderRow(
-                    icon = Icons.Filled.Fullscreen,
-                    title = "Tamaño de los botones",
-                    subtitle = "${(scale * 100).roundToInt()} %",
-                    value = scale,
-                    items = 2,
-                    index = 1,
-                ) { scale = it; settings.touchScale = it }
-            }
-
-            SettingsGroup("Editores") {
-                NavRow(
-                    icon = Icons.Filled.Tune,
-                    title = "Posiciones y tamaño",
-                    subtitle = "Arrastra y redimensiona por perfil (Exploración, Combate...)",
-                    items = 3,
-                    index = 0,
-                    onClick = onEditor,
-                )
-                NavRow(
-                    icon = Icons.Filled.VideogameAsset,
-                    title = "Sprites y paquetes",
-                    subtitle = "Cambia la imagen de un botón o importa un pack",
-                    items = 3,
-                    index = 1,
-                    onClick = onAssets,
-                )
-                NavRow(
-                    icon = Icons.Filled.Settings,
-                    title = "Animaciones y vibración",
-                    subtitle = "Ajustes finos de la apariencia",
-                    items = 3,
-                    index = 2,
-                    onClick = onAppearance,
-                )
-            }
-
             Text(
-                "El botón SEL aparece en exploración (movimientos) y en combate (equipo) con el estilo clásico. Los cambios se aplican al volver a entrar al juego.",
+                when (appearance.controls) {
+                    TouchControls.DEFAULT ->
+                        "Los controles los dibuja el launcher. Los cambios se aplican al volver a entrar al juego."
+                    TouchControls.OFFICIAL ->
+                        "Los controles los dibuja el propio juego. El launcher no pinta ninguno, así que la " +
+                            "personalización no se aplica."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -5357,7 +5348,7 @@ private fun AboutScreen(appVersion: String, logo: Painter?, onOpenUrl: (String) 
                     )
                     AboutDivider()
                     AboutTextRow(
-                        "Interfaz, importación del juego, partidas, mods y ajustes. " +
+                        "Interfaz, importación del juego, partidas, shaders y ajustes. " +
                             "Disponible para Android, Windows y Linux.",
                     )
                 }

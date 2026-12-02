@@ -118,6 +118,9 @@ impl Connection {
 pub struct Window {
     native_window: *mut c_void,
     buffer: Vec<Event>,
+    /// Events injected from inside the process. They are kept apart because the platform queue is
+    /// rebuilt into `buffer` on every poll, and would otherwise throw them away.
+    injected: Vec<Event>,
 }
 
 impl Window {
@@ -127,7 +130,7 @@ impl Window {
         if native_window.is_null() {
             return Err(Error::Unsupported)
         }
-        Ok(Self { native_window, buffer: Vec::new() })
+        Ok(Self { native_window, buffer: Vec::new(), injected: Vec::new() })
     }
 
     pub(crate) fn events(&self) -> &[Event] {
@@ -135,8 +138,20 @@ impl Window {
     }
 
 
+    /// Adds events that did not come from the operating system to the buffer read by `events()`.
+    ///
+    /// The platform queue is rebuilt into `buffer` on every poll, so these are held aside and
+    /// appended after that rebuild.
+    pub(crate) fn push_events(&mut self, events: impl IntoIterator<Item = crate::event::Event>) {
+        self.injected.extend(events);
+    }
+
     pub(crate) fn poll_events(&mut self) {
         self.buffer.clear();
+        // Whatever was injected since the last poll goes in first, so it is seen this frame.
+        if !self.injected.is_empty() {
+            self.buffer.append(&mut self.injected);
+        }
 
         let mut queue: Vec<InputEvent> = {
             let mut s = state().lock().unwrap();

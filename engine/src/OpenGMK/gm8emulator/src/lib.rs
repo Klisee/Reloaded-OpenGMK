@@ -47,6 +47,8 @@ pub mod touch_appearance;
 pub mod touch_skin;
 pub mod field_controls;
 pub mod touch_navigation;
+/// Enciende la interfaz tactil que el propio juego dibuja (1.9.3 y posteriores).
+pub mod game_touch;
 
 mod main_impl;
 

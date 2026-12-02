@@ -904,8 +904,15 @@ pub fn info_window_open() -> bool {
     INFO_WINDOW_OPEN.load(Ordering::Relaxed)
 }
 
+
 pub fn is_active(index: usize) -> bool {
     if overlay_style() == OverlayStyle::None {
+        return false
+    }
+    // Cuando el jugador elige la interfaz del propio juego, el launcher calla la suya entera:
+    // son dos formas de jugar, no dos capas que deban convivir. Antes se ocultaba solo la banda
+    // que ocupa el juego, y el resultado era un amasijo de botones de los dos sistemas.
+    if crate::game_touch::shows_own_overlay() {
         return false
     }
     if ROOM.load(Ordering::Relaxed) == PUZZLE_ROOM
@@ -1060,10 +1067,8 @@ pub fn set_move_mode(mode: MoveMode) {
 }
 
 pub fn move_mode() -> MoveMode {
-    // Moderno always moves with the joystick; the choice only exists for the classic look.
-    if crate::touch_appearance::settings().style == crate::touch_appearance::Style::Modern {
-        return MoveMode::Joystick
-    }
+    // La eleccion del jugador manda: el estilo de apariencia solo cambia la imagen de los botones.
+    // Antes "Original" forzaba el joystick, de modo que la cruceta parecia no guardarse.
     if MOVE.load(Ordering::Relaxed) == 1 {
         MoveMode::Dpad
     } else {

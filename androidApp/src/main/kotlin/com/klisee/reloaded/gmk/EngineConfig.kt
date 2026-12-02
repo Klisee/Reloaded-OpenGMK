@@ -31,13 +31,23 @@ object EngineConfig {
             },
         )
         settings.writeControls(settings.controlBindings, settings.stickEnabled, padConnected)
-        val touchStyle = if (settings.touchStyle == "none") "none" else "classic"
+        // Con los controles oficiales dibuja el juego: el launcher no pinta ninguno y enciende la
+        // interfaz del propio juego. Son dos formas de jugar, no dos capas a la vez.
+        val gameOverlay = settings.touchAppearance.controls == TouchControls.OFFICIAL
+        val touchStyle = when {
+            gameOverlay -> "none"
+            settings.touchStyle == "none" -> "none"
+            else -> "classic"
+        }
         File(root, "touch.conf").writeText(
             buildString {
                 appendLine("style=$touchStyle")
                 appendLine("move=${settings.moveMode}")
                 appendLine("scale=${settings.touchScale}")
                 appendLine("opacity=${settings.touchOpacity}")
+                // Interfaz táctil del propio juego. Cuando está activa, el motor calla los
+                // controles del launcher: son dos formas de jugar, no dos capas.
+                appendLine("game_overlay=${if (gameOverlay) "1" else "0"}")
             },
         )
         File(root, "touch-layout.conf").writeText(com.klisee.reloaded.gmk.TouchLayouts.encode(settings.touchLayouts))
@@ -52,6 +62,21 @@ object EngineConfig {
         TouchSpriteRuntime.writeRuntime(root, assets, settings.touchSprites)
     }
 
+    /** Deja los shaders incluidos (CRT y Game Boy) en la carpeta del juego. No pisa los que ya existen. */
+    private fun installBuiltInShaders(root: File, assets: AssetManager) {
+        val ids = runCatching { assets.list("mods")?.toList() }.getOrNull().orEmpty()
+        for (id in ids) {
+            val target = File(root, "game/mods/$id/mod.ini")
+            if (target.isFile) continue
+            runCatching {
+                target.parentFile?.mkdirs()
+                assets.open("mods/$id/mod.ini").use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+        }
+    }
+
     fun copyAssets(root: File, assets: AssetManager) {
         root.mkdirs()
         val names = runCatching { assets.list("")?.toList() }.getOrNull().orEmpty()
@@ -63,6 +88,7 @@ object EngineConfig {
                 }
             }
         }
+        installBuiltInShaders(root, assets)
         val soundfont = File(root, "soundfont.sf2")
         if (soundfont.isFile) {
             val game = File(root, "game")

@@ -198,6 +198,8 @@ pub struct Game {
     pub model_matrix_stack: Vec<[f32; 16]>,
     pub auto_draw: bool,
     pub mods_menu_open: bool,
+    /// Si ya se encendio la interfaz tactil del juego (1.9.3). Se hace una sola vez por sesion.
+    pub game_touch_applied: bool,
     pub mods_click_handled: bool,
     pub gb_filter_active: bool,
     pub online_menu_open: bool,
@@ -1560,6 +1562,7 @@ impl Game {
             model_matrix_stack: Vec::new(),
             auto_draw: true,
             mods_menu_open: false,
+            game_touch_applied: false,
             mods_click_handled: false,
             gb_filter_active: false,
             online_menu_open: false,
@@ -2595,6 +2598,25 @@ impl Game {
             unsafe { crate::render::opengl::egl::bind_surface() };
             if !crate::render::opengl::egl::has_surface() {
                 return Ok(())
+            }
+        }
+
+        // La interfaz tactil del juego (1.9.3) se re aplica en cada frame de juego: el script
+        // DefineVariables del juego pone global.touch_control = false al arrancar y pisaria un
+        // valor escrito una sola vez. Son cuatro variables, el coste es despreciable, y asi el
+        // valor se recupera aunque el juego lo reinicie en cualquier momento.
+        if self.play_type == PlayType::Normal
+            && !matches!(self.room.id, f3r::room::BOOT | f3r::room::LOADER | f3r::room::SELECT)
+        {
+            let options = crate::game_touch::options();
+            crate::game_touch::set_active(options.enabled);
+            crate::game_touch::apply(self, options);
+            if !self.game_touch_applied {
+                self.game_touch_applied = true;
+                eprintln!(
+                    "[touch] interfaz tactil del juego activada (control={} raton={} alfa={})",
+                    options.enabled, options.show_mouse, options.alpha
+                );
             }
         }
 
