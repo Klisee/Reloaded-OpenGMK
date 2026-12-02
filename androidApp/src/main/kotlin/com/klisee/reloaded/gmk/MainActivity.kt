@@ -200,6 +200,7 @@ class MainActivity : ComponentActivity() {
                         connectedPads().isNotEmpty(),
                         runCatching { windowManager.defaultDisplay.refreshRate }.getOrDefault(60f),
                     )
+                    gameRepository.log("Controles táctiles: diseño ${settings.touchAppearance.design.id}, controles ${settings.touchAppearance.controls.id}")
                     // Después de write: copyAssets repone los sprites originales y luego aplica el diseño elegido.
                     EngineConfig.copyAssets(filesDir, assets, settings.touchAppearance.design == TouchDesign.TRANSPARENT)
                     startActivity(android.content.Intent(this, GameActivity::class.java))

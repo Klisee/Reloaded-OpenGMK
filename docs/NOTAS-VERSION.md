@@ -28,6 +28,10 @@
 - Los shaders también funcionan con Vulkan.
 - Se elimina por completo el código de Reloaded Online.
 
+## Problemas conocidos
+
+- Diseño Transparente de los controles táctiles con Vulkan: los botones no se dibujan (el joystick y los botones responden, pero no se ven). Con OpenGL funciona. Mientras tanto, usa OpenGL en Ajustes → Gráficos o el Diseño Clásico.
+
 ## Descargas
 
 | Plataforma | Arquitectura | Archivo |
