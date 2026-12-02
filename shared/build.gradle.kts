@@ -18,6 +18,9 @@ kotlin {
         compileSdk = 37
         minSdk = 26
 
+        // Sin esto el APK no lleva los recursos de Compose (fuentes, textos de licencias).
+        androidResources { enable = true }
+
         // Los tests de host son los que cubren la regla de firmas del actualizador de Android.
         withHostTest {}
     }
