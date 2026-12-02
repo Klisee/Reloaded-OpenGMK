@@ -175,8 +175,8 @@ y licencias**.
 | [Pixelarticons](https://github.com/halfmage/pixelarticons) | Iconos de pixel art del tema Pixel | MIT |
 | [Material Icons](https://github.com/google/material-design-icons) | Iconos de la interfaz | Apache-2.0 |
 
-El motor lleva además **212 paquetes de Rust** (MIT, Apache-2.0, Zlib, ISC, BSD y similares). La lista
-completa, con la licencia y el repositorio de cada uno, está en
+El motor lleva además **212 paquetes de Rust** (MIT, Apache-2.0, Zlib, ISC, BSD y similares). Los avisos
+de derechos de autor y el texto de licencia de cada uno, tal como los distribuye su autor, están en
 [`licenses/rust-dependencies.txt`](licenses/rust-dependencies.txt).
 
 ## Créditos

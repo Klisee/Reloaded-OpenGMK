@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -197,17 +198,26 @@ internal fun LicenseTextDialog(item: LicenseItem, onDismiss: () -> Unit) {
             }
         }
     }
+    // Algunos textos (las dependencias de Rust) pasan de 400 KB: se parten en párrafos y se dibujan
+    // de forma perezosa para que abrir la licencia no congele la app.
+    val chunks = remember(text) { text?.split("\n\n") ?: emptyList() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Licencia de ${item.name}", "License of ${item.name}", "Licença de ${item.name}"), style = MaterialTheme.typography.titleMedium) },
         text = {
-            Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
-                Text(
-                    text ?: tr("Cargando…", "Loading…", "Carregando…"),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
-                )
+            if (text == null) {
+                Text(tr("Cargando…", "Loading…", "Carregando…"))
+            } else {
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 440.dp)) {
+                    items(chunks.size) { i ->
+                        Text(
+                            chunks[i] + "\n",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                        )
+                    }
+                }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Cerrar", "Close", "Fechar")) } },
