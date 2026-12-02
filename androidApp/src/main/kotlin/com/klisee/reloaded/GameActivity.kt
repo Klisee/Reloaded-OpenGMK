@@ -1,10 +1,10 @@
 package com.klisee.reloaded
 
+import com.klisee.reloaded.gmk.tr
+
 import android.annotation.SuppressLint
 import android.app.NativeActivity
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
@@ -35,8 +35,6 @@ class GameActivity : NativeActivity() {
     private val settings by lazy { AppSettings(filesDir) }
     private val audioManager by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
-    private var focusRequest: AudioFocusRequest? = null
-    private var focusRetries = 0
     private var resumed = false
     private var imeAnchor: EditText? = null
     private var loadingOverlay: LoadingOverlay? = null
@@ -46,86 +44,59 @@ class GameActivity : NativeActivity() {
     @Volatile
     private var gameReadySignaled = false
 
-    private val focusRetry = object : Runnable {
-        override fun run() {
-            if (!resumed || isFinishing || isDestroyed || focusRequest != null) return
-            // Never fight an app that is still playing. Once it pauses/abandons focus,
-            // ask again so our AAudio stream can resume.
-            if (!audioManager.isMusicActive) {
-                requestAudioFocus()
-                if (focusRequest != null) {
-                    focusRetries = 0
-                    return
-                }
-            }
-            if (++focusRetries <= 15) mainHandler.postDelayed(this, 1000)
-        }
-    }
+    /**
+     * El juego ya no pide el foco de audio de Android. Pedirlo en exclusiva (`AUDIOFOCUS_GAIN`) hace que
+     * el reproductor de música que haya sonando se pause al abrir el juego, y la música de la persona
+     * no es cosa del juego. El sonido del juego se mezcla con lo que ya esté sonando.
+     *
+     * Lo único que sí interesa es pausar el juego durante una llamada, y eso se sabe sin pedir foco:
+     * desde Android 12 el sistema avisa de los cambios de modo de audio (llamada, timbre).
+     */
+    private var callWatch: Any? = null
 
-    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
-        when (change) {
-            AudioManager.AUDIOFOCUS_LOSS -> {
-                // Another app (music, video) took the focus for good. The game keeps playing
-                // alongside it instead of going silent: it would never be told to resume, and
-                // stealing the focus back would cut the other app. Only calls and notifications
-                // (transient losses) pause the game.
-                nativeAudioFocus(false)
-            }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> nativeAudioFocus(true)
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> nativeAudioFocus(false)
-            AudioManager.AUDIOFOCUS_GAIN,
-            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT,
-            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK -> {
-                focusRetries = 0
-                mainHandler.removeCallbacks(focusRetry)
-                nativeAudioFocus(false)
-            }
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
+    private class CallWatch(
+        private val audio: AudioManager,
+        private val onCall: (Boolean) -> Unit,
+    ) : AudioManager.OnModeChangedListener {
+        override fun onModeChanged(mode: Int) {
+            onCall(
+                mode == AudioManager.MODE_IN_CALL ||
+                    mode == AudioManager.MODE_RINGTONE ||
+                    mode == AudioManager.MODE_CALL_SCREENING,
+            )
+        }
+
+        fun start(executor: java.util.concurrent.Executor) {
+            audio.addOnModeChangedListener(executor, this)
+            onModeChanged(audio.mode)
+        }
+
+        fun stop() {
+            runCatching { audio.removeOnModeChangedListener(this) }
+            onCall(false)
         }
     }
 
     override fun onResume() {
         super.onResume()
         resumed = true
-        focusRetries = 0
-        window.decorView.post { requestAudioFocus() }
-    }
-
-    private fun requestAudioFocus() {
-        if (!resumed || focusRequest != null) return
-        runCatching {
-            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_GAME)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build(),
-                )
-                .setAcceptsDelayedFocusGain(true)
-                .setWillPauseWhenDucked(false)
-                .setOnAudioFocusChangeListener(focusListener)
-                .build()
-            val result = audioManager.requestAudioFocus(request)
-            if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED ||
-                result == AudioManager.AUDIOFOCUS_REQUEST_DELAYED
-            ) {
-                focusRequest = request
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && callWatch == null) {
+            callWatch = CallWatch(audioManager) { inCall -> nativeAudioFocus(inCall) }.also { it.start(mainExecutor) }
         }
-    }
-
-    private fun abandonAudioFocus() {
-        runCatching { focusRequest?.let { audioManager.abandonAudioFocusRequest(it) } }
-        focusRequest = null
     }
 
     override fun onPause() {
         resumed = false
-        mainHandler.removeCallbacks(focusRetry)
-        abandonAudioFocus()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (callWatch as? CallWatch)?.stop()
+        }
+        callWatch = null
         super.onPause()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.klisee.reloaded.gmk.UiLanguage.set(settings.language)
         loadingHost = this
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val attrs = window.attributes
@@ -305,7 +276,7 @@ class GameActivity : NativeActivity() {
             val activity = instance ?: return
             activity.runOnUiThread {
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
-                Toast.makeText(activity, "Toca una pieza y pulsa Girar para rotarla.", Toast.LENGTH_LONG).show()
+                Toast.makeText(activity, tr("Toca una pieza y pulsa Girar para rotarla.", "Tap a piece and press Rotate to turn it.", "Toque em uma peça e pressione Girar para rotacioná-la."), Toast.LENGTH_LONG).show()
             }
         }
 
