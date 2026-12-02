@@ -53,11 +53,24 @@ object EngineConfig {
         File(root, "touch-layout.conf").writeText(com.klisee.reloaded.gmk.TouchLayouts.encode(settings.touchLayouts))
         File(root, "touch-appearance.conf").writeText(settings.touchAppearance.encode())
         File(root, "game/data/text").mkdirs()
+        // La posición del idioma en data/text/lan.txt del juego: 0 español, 1 inglés, 2 portugués.
+        // Las versiones del juego anteriores a la 1.9.3 no traen portugués: ahí se usa inglés.
         val language = when (settings.language) {
-            "es", "en" -> settings.language
-            else -> if (java.util.Locale.getDefault().language == "es") "es" else "en"
+            "es", "en", "pt" -> settings.language
+            else -> when (java.util.Locale.getDefault().language) {
+                "es" -> "es"
+                "pt" -> "pt"
+                else -> "en"
+            }
         }
-        File(root, "game/data/text/config.ini").writeText(if (language == "en") " 1" else " 0")
+        val hasPortuguese = File(root, "game/data/text/br").isDirectory
+        File(root, "game/data/text/config.ini").writeText(
+            when {
+                language == "pt" && hasPortuguese -> " 2"
+                language == "es" -> " 0"
+                else -> " 1"
+            },
+        )
         TouchLabels.writeRuntime(root)
         TouchSpriteRuntime.writeRuntime(root, assets, settings.touchSprites)
     }
@@ -80,10 +93,12 @@ object EngineConfig {
         target.writeText(current + separator + missing.joinToString("") { (key, value) -> "$key=$value\n" })
     }
 
-    private val ENGLISH_KEYS = setOf("name_en", "description_en")
+    private val ENGLISH_KEYS = setOf("name_en", "description_en", "name_pt", "description_pt")
 
     /** Deja los shaders incluidos (CRT y Game Boy) en la carpeta del juego. No pisa los que ya existen. */
-    private fun installBuiltInShaders(root: File, assets: AssetManager) {
+    fun installBuiltInShaders(root: File, assets: AssetManager) {
+        // Shaders que se incluyeron antes y ya no.
+        File(root, "game/mods/scale6x").deleteRecursively()
         val ids = runCatching { assets.list("mods")?.toList() }.getOrNull().orEmpty()
         for (id in ids) {
             val target = File(root, "game/mods/$id/mod.ini")

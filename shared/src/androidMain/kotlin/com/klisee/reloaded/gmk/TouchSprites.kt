@@ -10,7 +10,7 @@ import org.json.JSONObject
 /** Global legacy art with independent world/battle overrides for shared menu buttons. */
 object TouchSprites {
     data class Target(val id: String, val title: String, val asset: String?)
-    val targets = TouchLayouts.controls.map { Target(it.id, if (it.joystick) "Joystick · base" else it.title, it.asset) } + Target("joystick-knob", "Joystick · palanca", "joystick-knob.png")
+    val targets: List<Target> get() = TouchLayouts.controls.map { Target(it.id, if (it.joystick) "Joystick · base" else it.title, it.asset) } + Target("joystick-knob", tr("Joystick · palanca", "Joystick · knob", "Joystick · alavanca"), "joystick-knob.png")
     val independent=setOf("m","e","p","l","t","space","a")
     fun storageKey(id:String,profile:TouchProfile)=if(id in independent && profile in setOf(TouchProfile.WORLD,TouchProfile.BATTLE)) "${profile.id}/$id" else id
     fun baseId(id:String)=id.substringAfter('/')
@@ -21,7 +21,7 @@ object TouchSprites {
         if (profile == TouchProfile.BATTLE && id in setOf("a", "m", "e")) "battle__${id}.png" else target(id).asset
     private val hashPattern = Regex("[0-9a-f]{64}")
     const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
-    fun target(id: String) = targets.firstOrNull { validKey(id) && it.id == baseId(id) } ?: throw IOException("Control desconocido en el paquete.")
+    fun target(id: String) = targets.firstOrNull { validKey(id) && it.id == baseId(id) } ?: throw IOException(tr("Control desconocido en el paquete.", "Unknown control in the package.", "Controle desconhecido no pacote."))
     fun encode(values: Map<String, String>) = JSONObject(values).toString()
     fun parse(text: String): Map<String, String> = runCatching {
         val json = JSONObject(text)
@@ -38,7 +38,7 @@ object TouchSprites {
         val out = ByteArrayOutputStream(); val buffer = ByteArray(8192)
         while (true) {
             val n = input.read(buffer); if (n < 0) break
-            if (out.size().toLong() + n > limit) throw IOException("El archivo supera el tamaño permitido.")
+            if (out.size().toLong() + n > limit) throw IOException(tr("El archivo supera el tamaño permitido.", "The file exceeds the allowed size.", "O arquivo excede o tamanho permitido."))
             out.write(buffer, 0, n)
         }
         return out.toByteArray()
@@ -47,13 +47,13 @@ object TouchSprites {
     fun normalize(context: Context, id: String, data: ByteArray): ByteArray {
         val t = target(id)
         if (data.size > MAX_IMAGE_BYTES || data.size < 8 || !data.copyOfRange(0,8).contentEquals(byteArrayOf(-119,80,78,71,13,10,26,10)))
-            throw IOException("Elegí una imagen PNG válida, de hasta 8 MB.")
+            throw IOException(tr("Elegí una imagen PNG válida, de hasta 8 MB.", "Choose a valid PNG image, up to 8 MB.", "Escolha uma imagem PNG válida, de até 8 MB."))
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(data,0,data.size,bounds)
-        if (bounds.outWidth !in 1..4096 || bounds.outHeight !in 1..4096) throw IOException("El PNG debe medir entre 1 y 4096 píxeles por lado.")
+        if (bounds.outWidth !in 1..4096 || bounds.outHeight !in 1..4096) throw IOException(tr("El PNG debe medir entre 1 y 4096 píxeles por lado.", "The PNG must be between 1 and 4096 pixels per side.", "O PNG deve ter entre 1 e 4096 pixels por lado."))
         var sample=1
         while (maxOf(bounds.outWidth,bounds.outHeight)/sample > 512) sample*=2
-        val bitmap=BitmapFactory.decodeByteArray(data,0,data.size,BitmapFactory.Options().apply { inSampleSize=sample }) ?: throw IOException("PNG dañado.")
+        val bitmap=BitmapFactory.decodeByteArray(data,0,data.size,BitmapFactory.Options().apply { inSampleSize=sample }) ?: throw IOException(tr("PNG dañado.", "Corrupted PNG.", "PNG corrompido."))
         val original=BitmapFactory.Options().apply { inJustDecodeBounds=true }
         t.asset?.let { context.assets.open(it).use { input -> BitmapFactory.decodeStream(input,null,original) } }
         val baseW=original.outWidth.coerceAtLeast(1);val baseH=original.outHeight.coerceAtLeast(1)
@@ -65,7 +65,7 @@ object TouchSprites {
             val dw=bitmap.width*fit;val dh=bitmap.height*fit
             Canvas(output).drawBitmap(bitmap,null,RectF((w-dw)/2,(h-dh)/2,(w+dw)/2,(h+dh)/2),Paint())
             return ByteArrayOutputStream().use { bytes ->
-                if (!output.compress(Bitmap.CompressFormat.PNG,100,bytes)) throw IOException("No se pudo preparar el sprite.")
+                if (!output.compress(Bitmap.CompressFormat.PNG,100,bytes)) throw IOException(tr("No se pudo preparar el sprite.", "Could not prepare the sprite.", "Não foi possível preparar o sprite."))
                 bytes.toByteArray()
             }
         } finally { bitmap.recycle();output.recycle() }

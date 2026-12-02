@@ -58,9 +58,17 @@ object AndroidZipPicker {
         )
         if (declared != null && declared > 0 && free > 0 && free < needed) {
             error(
-                "No hay espacio suficiente para copiar el zip: ocupa ${formatBytes(declared)} y quedan " +
+                tr(
+                    "No hay espacio suficiente para copiar el zip: ocupa ${formatBytes(declared)} y quedan " +
                     "${formatBytes(free)} libres en el almacenamiento interno. " +
                     "Libera al menos ${formatBytes(needed - free)} y vuelve a intentarlo.",
+                    "Not enough space to copy the zip: it takes up ${formatBytes(declared)} and only " +
+                    "${formatBytes(free)} are free in internal storage. " +
+                    "Free up at least ${formatBytes(needed - free)} and try again.",
+                    "Não há espaço suficiente para copiar o zip: ele ocupa ${formatBytes(declared)} e restam apenas " +
+                    "${formatBytes(free)} livres no armazenamento interno. " +
+                    "Libere pelo menos ${formatBytes(needed - free)} e tente novamente.",
+                ),
             )
         }
 
@@ -90,7 +98,7 @@ object AndroidZipPicker {
         }
         try {
             val input = resolver.openInputStream(uri)
-                ?: error("No pude abrir el archivo elegido (el proveedor no devolvió datos).")
+                ?: error(tr("No pude abrir el archivo elegido (el proveedor no devolvió datos).", "I couldn't open the chosen file (the provider returned no data).", "Não consegui abrir o arquivo escolhido (o provedor não retornou dados)."))
             stream.set(input)
             input.use { source ->
                 FileOutputStream(part).use { sink ->
@@ -102,13 +110,19 @@ object AndroidZipPicker {
                         } catch (error: Throwable) {
                             if (stalled.get()) {
                                 throw IOException(
-                                    "El proveedor del archivo dejó de responder; copiados ${formatBytes(copied)}. " +
+                                    tr(
+                                        "El proveedor del archivo dejó de responder; copiados ${formatBytes(copied)}. " +
                                         "Copia el zip a Descargas y vuelve a elegirlo desde ahí.",
+                                        "The file provider stopped responding; copied ${formatBytes(copied)}. " +
+                                        "Copy the zip to Downloads and pick it again from there.",
+                                        "O provedor do arquivo parou de responder; copiados ${formatBytes(copied)}. " +
+                                        "Copie o zip para Downloads e escolha-o novamente a partir de lá.",
+                                    ),
                                     error,
                                 )
                             }
                             throw IOException(
-                                "Se cortó la lectura del archivo a los ${formatBytes(copied)}: " +
+                                tr("Se cortó la lectura del archivo a los ${formatBytes(copied)}: ", "File reading was interrupted at ${formatBytes(copied)}: ", "A leitura do arquivo foi interrompida em ${formatBytes(copied)}: ") +
                                     "${error.javaClass.simpleName}: ${error.message}",
                                 error,
                             )
@@ -119,8 +133,14 @@ object AndroidZipPicker {
                         lastActivity.set(System.currentTimeMillis())
                         if (declared != null && declared > 0 && copied > declared * 2 + 1_000_000) {
                             throw IOException(
-                                "El archivo no parece un zip: he leído más del doble de los $declared bytes " +
+                                tr(
+                                    "El archivo no parece un zip: he leído más del doble de los $declared bytes " +
                                     "que declara. ¿Elegiste el archivo correcto?",
+                                    "The file doesn't look like a zip: I read more than double the $declared bytes " +
+                                    "it declares. Did you choose the right file?",
+                                    "O arquivo não parece um zip: li mais do dobro dos $declared bytes " +
+                                    "que ele declara. Você escolheu o arquivo certo?",
+                                ),
                             )
                         }
                         if (copied - lastReport >= 32L * 1024 * 1024) {
@@ -136,7 +156,7 @@ object AndroidZipPicker {
             part.delete()
             throw when {
                 error is IOException && error.message?.contains("No space", true) == true ->
-                    IOException("No queda espacio en el almacenamiento interno al copiar el zip.", error)
+                    IOException(tr("No queda espacio en el almacenamiento interno al copiar el zip.", "There is no space left in internal storage while copying the zip.", "Não há espaço restante no armazenamento interno ao copiar o zip."), error)
                 else -> error
             }
         } finally {
@@ -146,32 +166,32 @@ object AndroidZipPicker {
 
         if (!part.isFile) {
             part.delete()
-            error("La copia del zip no llegó a escribirse.")
+            error(tr("La copia del zip no llegó a escribirse.", "The zip copy was never written.", "A cópia do zip não chegou a ser gravada."))
         }
         if (part.length() == 0L) {
             part.delete()
-            error("El archivo elegido está vacío (0 bytes).")
+            error(tr("El archivo elegido está vacío (0 bytes).", "The chosen file is empty (0 bytes).", "O arquivo escolhido está vazio (0 bytes)."))
         }
         if (declared != null && declared > 0 && part.length() != declared) {
             log("Aviso: el proveedor declaraba ${formatBytes(declared)} pero se copiaron ${formatBytes(part.length())}.")
         }
         if (!looksLikeZip(part)) {
             part.delete()
-            error("El archivo elegido no es un ZIP válido. Elige el zip del juego, no una carpeta ni otro archivo.")
+            error(tr("El archivo elegido no es un ZIP válido. Elige el zip del juego, no una carpeta ni otro archivo.", "The chosen file is not a valid ZIP. Choose the game's zip, not a folder or another file.", "O arquivo escolhido não é um ZIP válido. Escolha o zip do jogo, não uma pasta nem outro arquivo."))
         }
         if (!part.renameTo(target)) {
             // Algunos gestores de archivos dejan el .part abierto: se reintenta tras soltarlo.
             target.delete()
             if (!part.renameTo(target)) {
                 part.delete()
-                error("No pude preparar el zip temporal en ${target.absolutePath}.")
+                error(tr("No pude preparar el zip temporal en ${target.absolutePath}.", "I couldn't prepare the temporary zip at ${target.absolutePath}.", "Não consegui preparar o zip temporário em ${target.absolutePath}."))
             }
         }
         log("Zip copiado a ${target.absolutePath} (${formatBytes(target.length())}).")
         target
     }.onFailure { error ->
         log(
-            "No se pudo preparar el zip: ${error.javaClass.simpleName}: ${error.message}",
+            tr("No se pudo preparar el zip: ${error.javaClass.simpleName}: ${error.message}", "Could not prepare the zip: ${error.javaClass.simpleName}: ${error.message}", "Não foi possível preparar o zip: ${error.javaClass.simpleName}: ${error.message}"),
         )
     }
 

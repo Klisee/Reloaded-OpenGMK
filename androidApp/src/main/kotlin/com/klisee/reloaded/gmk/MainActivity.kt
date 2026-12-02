@@ -47,6 +47,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Los shaders incluidos se dejan en la carpeta del juego al abrir la app, para que los que
+        // llegan con una actualización aparezcan en Ajustes sin tener que abrir el juego antes.
+        Thread { runCatching { if (java.io.File(filesDir, "game").isDirectory) EngineConfig.installBuiltInShaders(filesDir, assets) } }.start()
         LegacyMigration.migrate(this, filesDir)
         // El log de importación también va a logcat: sin esto los problemas de selección de archivos
         // solo se podían ver abriendo la pantalla de logs de la propia app.
@@ -103,7 +106,7 @@ class MainActivity : ComponentActivity() {
                             val target = File(cacheDir, "sprite.png")
                             contentResolver.openInputStream(uri)?.use { input ->
                                 target.outputStream().use { output -> input.copyTo(output) }
-                            } ?: error("No pude abrir la imagen.")
+                            } ?: error(tr("No pude abrir la imagen.", "Couldn't open the image.", "Não consegui abrir a imagem."))
                             target
                         }.getOrNull()
                     }
@@ -131,7 +134,7 @@ class MainActivity : ComponentActivity() {
                         runCatching {
                             android.widget.Toast.makeText(
                                 applicationContext,
-                                error.message ?: "No pude preparar el zip para importar.",
+                                error.message ?: tr("No pude preparar el zip para importar.", "Couldn't prepare the zip for import.", "Não consegui preparar o zip para importação."),
                                 android.widget.Toast.LENGTH_LONG,
                             ).show()
                         }
@@ -199,7 +202,7 @@ class MainActivity : ComponentActivity() {
                         startActivity(
                             Intent.createChooser(
                                 Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
-                                "Compartir logs",
+                                tr("Compartir logs", "Share logs", "Compartilhar logs"),
                             ),
                         )
                     }

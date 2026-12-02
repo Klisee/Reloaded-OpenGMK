@@ -124,7 +124,7 @@ fun DesktopLoadingOverlay(logo: Painter) {
             )
             Spacer(Modifier.height(18.dp * scale))
             Text(
-                "Cargando...",
+                tr("Cargando...", "Loading...", "Carregando..."),
                 color = Color(0xFFF7F8FA),
                 fontSize = (20 * scale).sp,
                 fontWeight = FontWeight.Medium,

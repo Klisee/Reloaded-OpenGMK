@@ -35,7 +35,7 @@ internal class ImportLog(private val file: File) {
     }
 
     fun stackTrace(error: Throwable) {
-        line("traza:\n" + error.stackTraceToString().trimEnd())
+        line(tr("traza:\n", "trace:\n", "rastreamento:\n") + error.stackTraceToString().trimEnd())
     }
 
     companion object {

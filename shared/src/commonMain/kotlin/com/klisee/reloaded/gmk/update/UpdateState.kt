@@ -1,5 +1,7 @@
 package com.klisee.reloaded.gmk.update
 
+import com.klisee.reloaded.gmk.tr
+
 /** En qué punto está la comprobación o la descarga de una actualización. */
 sealed interface UpdateState {
     data object Idle : UpdateState
@@ -29,11 +31,11 @@ enum class UpdateFailure {
 
 /** Lo que se le enseña al usuario cuando algo falla. */
 fun UpdateFailure.message(): String = when (this) {
-    UpdateFailure.Check -> "No pude consultar GitHub. Revisa tu conexión."
-    UpdateFailure.NoAsset -> "La versión nueva no trae un instalador para este dispositivo."
-    UpdateFailure.Download -> "La descarga se cortó o el servidor no respondió."
-    UpdateFailure.Digest -> "El archivo descargado no coincide con el que publicó GitHub. Se borró por seguridad."
-    UpdateFailure.Install -> "No pude abrir el instalador del sistema."
+    UpdateFailure.Check -> tr("No pude consultar GitHub. Revisa tu conexión.", "Couldn't reach GitHub. Check your connection.", "Não consegui consultar o GitHub. Verifique sua conexão.")
+    UpdateFailure.NoAsset -> tr("La versión nueva no trae un instalador para este dispositivo.", "The new version doesn't include an installer for this device.", "A nova versão não traz um instalador para este dispositivo.")
+    UpdateFailure.Download -> tr("La descarga se cortó o el servidor no respondió.", "The download was interrupted or the server didn't respond.", "O download foi interrompido ou o servidor não respondeu.")
+    UpdateFailure.Digest -> tr("El archivo descargado no coincide con el que publicó GitHub. Se borró por seguridad.", "The downloaded file doesn't match the one published on GitHub. It was deleted for security.", "O arquivo baixado não corresponde ao publicado no GitHub. Ele foi apagado por segurança.")
+    UpdateFailure.Install -> tr("No pude abrir el instalador del sistema.", "Couldn't open the system installer.", "Não consegui abrir o instalador do sistema.")
 }
 
 /**

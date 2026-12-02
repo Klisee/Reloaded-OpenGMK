@@ -181,7 +181,7 @@ internal class LoadingOverlayView @JvmOverloads constructor(
     private fun dp(value: Float): Float = value * density
 
     companion object {
-        const val LOADING_LABEL = "Cargando..."
+        val LOADING_LABEL: String get() = com.klisee.reloaded.gmk.tr("Cargando...", "Loading...", "Carregando...")
         private const val TWO_PI = (PI * 2.0).toFloat()
     }
 }

@@ -48,15 +48,15 @@ private val keyOptions = listOf(
     "H" to 72, "I" to 73, "J" to 74, "K" to 75, "L" to 76, "M" to 77, "N" to 78,
     "O" to 79, "P" to 80, "Q" to 81, "R" to 82, "S" to 83, "T" to 84, "U" to 85,
     "V" to 86, "W" to 87, "X" to 88, "Y" to 89, "Z" to 90,
-    "Espacio" to 32, "Enter" to 13, "Esc" to 27, "Tab" to 9, "Retroceso" to 8,
-    "Flecha arriba" to 38, "Flecha abajo" to 40, "Flecha izquierda" to 37, "Flecha derecha" to 39,
-    "Mayús izq." to 16, "Ctrl izq." to 17, "Alt izq." to 18,
+    tr("Espacio", "Space", "Espaço") to 32, "Enter" to 13, "Esc" to 27, "Tab" to 9, tr("Retroceso", "Backspace", "Backspace") to 8,
+    tr("Flecha arriba", "Up arrow", "Seta para cima") to 38, tr("Flecha abajo", "Down arrow", "Seta para baixo") to 40, tr("Flecha izquierda", "Left arrow", "Seta para a esquerda") to 37, tr("Flecha derecha", "Right arrow", "Seta para a direita") to 39,
+    tr("Mayús izq.", "Left Shift", "Shift esq.") to 16, tr("Ctrl izq.", "Left Ctrl", "Ctrl esq.") to 17, tr("Alt izq.", "Left Alt", "Alt esq.") to 18,
     "0" to 48, "1" to 49, "2" to 50, "3" to 51, "4" to 52,
     "5" to 53, "6" to 54, "7" to 55, "8" to 56, "9" to 57,
 )
 
 private fun keyLabel(code: Int): String =
-    keyOptions.firstOrNull { it.second == code }?.first ?: "Código $code"
+    keyOptions.firstOrNull { it.second == code }?.first ?: tr("Código $code", "Code $code", "Código $code")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,7 +78,7 @@ actual fun ControlsScreen(settings: SettingsStore, pads: List<String>, onBack: (
         val current = editedCode ?: bindings[action] ?: action.engineKeyCode
         AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text("Asignar tecla para ${action.hint}") },
+            title = { Text(tr("Asignar tecla para ${action.hint}", "Assign key for ${action.hint}", "Atribuir tecla para ${action.hint}")) },
             text = {
                 Column(
                     Modifier.height(380.dp).verticalScroll(rememberScrollState()),
@@ -98,7 +98,7 @@ actual fun ControlsScreen(settings: SettingsStore, pads: List<String>, onBack: (
                                 Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                 if (code == current) {
                                     Text(
-                                        "Actual",
+                                        tr("Actual", "Current", "Atual"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     )
@@ -116,16 +116,16 @@ actual fun ControlsScreen(settings: SettingsStore, pads: List<String>, onBack: (
                         editedCode = null
                         editing = null
                     },
-                ) { Text("Asignar") }
+                ) { Text(tr("Asignar", "Assign", "Atribuir")) }
             },
-            dismissButton = { TextButton(onClick = { editing = null; editedCode = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { editing = null; editedCode = null }) { Text(tr("Cancelar", "Cancel", "Cancelar")) } },
         )
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Controles") },
+                title = { Text(tr("Controles", "Controls", "Controles")) },
                 navigationIcon = { ReloadedBackButton(onBack) },
             )
         },
@@ -136,12 +136,12 @@ actual fun ControlsScreen(settings: SettingsStore, pads: List<String>, onBack: (
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Text(
-                "Elige la tecla que quieres para cada acción del juego. Se guarda en la carpeta del juego y se aplica al abrirlo.",
+                tr("Elige la tecla que quieres para cada acción del juego. Se guarda en la carpeta del juego y se aplica al abrirlo.", "Choose the key you want for each game action. It's saved in the game's folder and applied when you open it.", "Escolha a tecla que você quer para cada ação do jogo. Ela é salva na pasta do jogo e aplicada ao abri-lo."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            ControlsDesktopSection("Acciones") {
+            ControlsDesktopSection(tr("Acciones", "Actions", "Ações")) {
                 ControlAction.entries.groupBy { it.group }.forEach { (group, actions) ->
                     Text(
                         group,
@@ -168,7 +168,7 @@ actual fun ControlsScreen(settings: SettingsStore, pads: List<String>, onBack: (
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
-                                    "Se juega con ${keyLabel(code)}",
+                                    tr("Se juega con ${keyLabel(code)}", "Played with ${keyLabel(code)}", "Joga-se com ${keyLabel(code)}"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -189,15 +189,15 @@ actual fun ControlsScreen(settings: SettingsStore, pads: List<String>, onBack: (
                 }
             }
 
-            ControlsDesktopSection("Movimiento") {
+            ControlsDesktopSection(tr("Movimiento", "Movement", "Movimento")) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Mover con el mando", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("Mover con el mando", "Move with the controller", "Mover com o controle"), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "En escritorio el motor ya lee los mandos conectados",
+                            tr("En escritorio el motor ya lee los mandos conectados", "On desktop the engine already reads connected controllers", "No desktop o motor já lê os controles conectados"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -213,10 +213,10 @@ actual fun ControlsScreen(settings: SettingsStore, pads: List<String>, onBack: (
             ) {
                 Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Restaurar los valores por defecto")
+                Text(tr("Restaurar los valores por defecto", "Restore default values", "Restaurar os valores padrão"))
             }
             Text(
-                "Los cambios se aplican la próxima vez que abras el juego.",
+                tr("Los cambios se aplican la próxima vez que abras el juego.", "Changes apply the next time you open the game.", "As alterações são aplicadas na próxima vez que você abrir o jogo."),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

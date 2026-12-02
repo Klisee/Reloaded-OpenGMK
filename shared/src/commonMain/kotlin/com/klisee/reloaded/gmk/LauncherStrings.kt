@@ -1,14 +1,19 @@
 package com.klisee.reloaded.gmk
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 
 expect fun systemLanguage(): String
 
 /**
- * Textos de la interfaz del launcher. Los ajustes guardan `auto`, `es` o `en`;
+ * Textos de la interfaz del launcher. Los ajustes guardan `auto`, `es`, `en` o `pt`;
  * `auto` sigue el idioma del sistema.
  */
 data class LauncherStrings(
+    /** Código del idioma de estos textos: `es`, `en` o `pt`. */
+    val code: String,
     val welcomeTo: String,
     val brandTitle: String,
     val welcomeSubtitle: String,
@@ -95,10 +100,13 @@ data class LauncherStrings(
     val languageSpanishSubtitle: String,
     val languageEnglish: String,
     val languageEnglishSubtitle: String,
+    val languagePortuguese: String,
+    val languagePortugueseSubtitle: String,
     val close: String,
 )
 
 private val Spanish = LauncherStrings(
+    code = "es",
     welcomeTo = "BIENVENIDO A",
     brandTitle = "RELOADED OPENGMK",
     welcomeSubtitle = "Launcher no oficial para Pokémon Reloaded hecho por Klisee para la comunidad.",
@@ -181,10 +189,13 @@ private val Spanish = LauncherStrings(
     languageSpanishSubtitle = "Interfaz y texto del juego en español",
     languageEnglish = "English",
     languageEnglishSubtitle = "Interface and game text in English",
+    languagePortuguese = "Português",
+    languagePortugueseSubtitle = "Interface e texto do jogo em português",
     close = "Cerrar",
 )
 
 private val English = LauncherStrings(
+    code = "en",
     welcomeTo = "WELCOME TO",
     brandTitle = "RELOADED OPENGMK",
     welcomeSubtitle = "Unofficial launcher for Pokémon Reloaded, made by Klisee for the community.",
@@ -267,17 +278,135 @@ private val English = LauncherStrings(
     languageSpanishSubtitle = "Interfaz y texto del juego en español",
     languageEnglish = "English",
     languageEnglishSubtitle = "Interface and game text in English",
+    languagePortuguese = "Português",
+    languagePortugueseSubtitle = "Interface e texto do jogo em português",
     close = "Close",
 )
 
-fun launcherStrings(language: String): LauncherStrings = when (resolveLauncherLanguage(language)) {
-    "en" -> English
-    else -> Spanish
+private val Portuguese = LauncherStrings(
+    code = "pt",
+    welcomeTo = "BEM-VINDO AO",
+    brandTitle = "RELOADED OPENGMK",
+    welcomeSubtitle = "Launcher não oficial de Pokémon Reloaded, feito pelo Klisee para a comunidade.",
+    continueLabel = "Continuar",
+    nextStep = "Continuar",
+    stepOf = { step, total -> "Passo $step de $total" },
+    back = "Voltar",
+    skip = "Pular",
+    language = "Idioma",
+    lightTheme = "Tema claro",
+    darkTheme = "Tema escuro",
+    installNeeded = "Passo importante",
+    installTitle = "Você precisa do jogo",
+    installBody = "Este launcher não inclui nenhum arquivo do jogo. Baixe-o do blog oficial ou importe o zip que você já tem.",
+    gameReady = "Jogo pronto",
+    noGame = "Nenhum jogo instalado",
+    importToContinue = "Importe o zip para continuar",
+    importZipNoteTitle = "Qual zip escolher",
+    importZipNote = "Escolha o zip de Pokémon Reloaded do jeito que foi baixado, ou a pasta onde você já o extraiu (a que tem o .exe e a pasta data). Precisa ser o zip de PC: o pacote «Data» do Android não inclui o jogo, então não serve aqui.",
+    downloading = "Importando…",
+    importing = "Importando…",
+    download = "Baixar",
+    downloadFromBlog = "Baixar do blog",
+    importZip = "Importar um zip",
+    almostReady = "Quase pronto",
+    howToPlay = "Como você quer jogar",
+    keepScreenOn = "Manter a tela ligada",
+    keepScreenOnSubtitle = "Evita que o celular bloqueie durante uma batalha longa",
+    touchControlsNote = "Escolha como você quer controlar o jogo na tela sensível ao toque.",
+    controlsReloadedTitle = "Controles do Reloaded OpenGMK",
+    controlsReloadedBody = "Joystick, botões Z X C V e atalhos no alto. O layout de sempre, que muita gente já conhece.",
+    controlsOfficialTitle = "Controles oficiais",
+    controlsOfficialBody = "O layout da versão oficial do Android: botões nas laterais e joystick. Do jeito que os criadores do jogo querem que você jogue.",
+    touchScreenTitle = "Controles de toque",
+    controlsGroup = "Controles",
+    movementGroup = "Movimento",
+    joystickTitle = "Joystick",
+    joystickBody = "Alavanca analógica: move em qualquer direção",
+    dpadTitle = "Direcional",
+    dpadBody = "Direcional de quatro direções, com vibração ao tocar",
+    sizeGroup = "Transparência e tamanho",
+    opacityTitle = "Opacidade dos botões",
+    scaleTitle = "Tamanho dos botões",
+    editorsGroup = "Editores",
+    layoutEditorTitle = "Posição e tamanho",
+    layoutEditorBody = "Arraste e redimensione por perfil (Exploração, Batalha…)",
+    spritePacksTitle = "Sprites e pacotes",
+    spritePacksBody = "Troque a imagem de um botão ou importe um pacote",
+    spriteColorsTitle = "Sprites e cores",
+    spriteColorsBody = "Troque a imagem de um botão, a cor ou a vibração",
+    launcherControlsNote = "Os controles são desenhados pelo launcher. As mudanças valem na próxima vez que você entrar no jogo.",
+    officialControlsNote = "Os controles são desenhados pelo próprio jogo. O launcher não desenha nenhum, então a personalização não se aplica.",
+    shadersTitle = "Shaders",
+    shadersRowSubtitle = "Ative ou desative os shaders instalados",
+    shadersGeneral = "Geral",
+    shadersEnableTitle = "Ativar shaders",
+    shadersEnabledBody = "Os shaders são carregados ao iniciar o jogo",
+    shadersDisabledBody = "O jogo inicia sem shaders",
+    shadersInstalled = "Instalados",
+    shadersNone = "Nenhum shader instalado.",
+    shadersBy = { author -> "Por $author." },
+    updateBannerTitle = "Nova versão ${GameVersions.CURRENT} disponível",
+    updateBannerBody = "Toque em Baixar e instale agora mesmo. Baixe a versão para Windows.",
+    updateBannerAction = "Baixar",
+    importAndUpdate = "Importar e Atualizar",
+    importShort = "Importar",
+    onlinePromoTag = "ZIBELAN",
+    onlinePromoTitle = "Reloaded Online",
+    onlinePromoBody = "O Reloaded OpenGMK não inclui online. Para jogar online em cooperação, baixe e use a versão do Zibelan.",
+    onlinePromoAction = "Ir para o Reloaded Online",
+    changeLater = "Você pode mudar quando quiser em Ajustes → Controles de toque.",
+    startPlaying = "Começar a jogar",
+    installToContinue = "Instale o jogo para continuar.",
+    allReady = "Tudo pronto. Aproveite Pokémon Reloaded!",
+    canChangeLater = "Você pode mudar qualquer ajuste depois.",
+    languageTitle = "Idioma",
+    languageAuto = "Automático",
+    languageAutoSubtitle = "Segue o idioma do dispositivo",
+    languageSpanish = "Español",
+    languageSpanishSubtitle = "Interfaz y texto del juego en español",
+    languageEnglish = "English",
+    languageEnglishSubtitle = "Interface and game text in English",
+    languagePortuguese = "Português",
+    languagePortugueseSubtitle = "Interface e texto do jogo em português",
+    close = "Fechar",
+)
+
+/**
+ * Idioma de la interfaz, en un estado de Compose: leerlo dentro de una composición hace que esa
+ * parte se vuelva a dibujar al cambiar de idioma, y leerlo fuera (en un botón, en un mensaje) da
+ * el valor de ese momento. Por eso `tr` sirve en cualquier sitio.
+ */
+object UiLanguage {
+    var code by mutableStateOf("es")
+        private set
+
+    /** Fija el idioma a partir del ajuste guardado (`auto`, `es`, `en` o `pt`). */
+    fun set(setting: String) {
+        code = resolveLauncherLanguage(setting)
+    }
+}
+
+/** Devuelve el texto en el idioma de la interfaz: `tr("Cerrar", "Close", "Fechar")`. */
+fun tr(es: String, en: String, pt: String): String = when (UiLanguage.code) {
+    "en" -> en
+    "pt" -> pt
+    else -> es
+}
+
+fun launcherStrings(language: String): LauncherStrings {
+    // Se lee para que quien llame se vuelva a dibujar cuando cambie el idioma.
+    UiLanguage.code
+    return when (resolveLauncherLanguage(language)) {
+        "en" -> English
+        "pt" -> Portuguese
+        else -> Spanish
+    }
 }
 
 fun resolveLauncherLanguage(language: String): String = when (language) {
-    "es", "en" -> language
-    else -> systemLanguage().lowercase().take(2).let { if (it == "en") "en" else "es" }
+    "es", "en", "pt" -> language
+    else -> systemLanguage().lowercase().take(2).let { if (it == "en" || it == "pt") it else "es" }
 }
 
 val LocalLauncherStrings = staticCompositionLocalOf { Spanish }

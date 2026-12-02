@@ -42,6 +42,9 @@ data class ModEntry(
     /** Nombre y descripción en inglés (`name_en` y `description_en` del manifiesto). */
     val nameEn: String = "",
     val descriptionEn: String = "",
+    /** Nombre y descripción en portugués (`name_pt` y `description_pt`). */
+    val namePt: String = "",
+    val descriptionPt: String = "",
 )
 
 interface SettingsStore {
@@ -102,7 +105,8 @@ interface GameStore {
     fun modsEnabled(): Boolean
     fun mods(): List<ModEntry>
     fun setModsEnabled(enabled: Boolean)
-    fun setModEnabled(entry: ModEntry, enabled: Boolean)
+    /** Activa o desactiva un shader. Devuelve los que se apagaron por el límite de dos a la vez. */
+    fun setModEnabled(entry: ModEntry, enabled: Boolean): List<ModEntry>
     fun logText(): String
 }
 

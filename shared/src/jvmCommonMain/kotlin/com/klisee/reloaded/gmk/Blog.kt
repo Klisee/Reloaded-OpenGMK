@@ -31,7 +31,7 @@ object Blog {
             if (attempt > 0) delay(700L * attempt)
             runCatching { fetch() }.onSuccess { return@withContext Result.success(it) }.onFailure { last = it }
         }
-        Result.failure(last ?: IllegalStateException("No pude consultar el blog."))
+        Result.failure(last ?: IllegalStateException(tr("No pude consultar el blog.", "Couldn't load the blog.", "Não foi possível carregar o blog.")))
     }
 
     private fun fetch(): Post {
@@ -41,7 +41,7 @@ object Blog {
             setRequestProperty("User-Agent", "ReloadedLauncher/1.0")
         }
         connection.connect()
-        if (connection.responseCode !in 200..299) error("El blog respondió ${connection.responseCode}.")
+        if (connection.responseCode !in 200..299) error(tr("El blog respondió ${connection.responseCode}.", "The blog responded with ${connection.responseCode}.", "O blog respondeu com ${connection.responseCode}."))
         val body = connection.inputStream.bufferedReader().use { it.readText() }
         return parse(body)
     }
@@ -74,13 +74,13 @@ object Blog {
                 // El propio listado enlaza a "/blog" y a otras secciones: solo sirven los posts.
                 href.removePrefix("/blog/").isNotBlank() && !href.endsWith(".png")
             }
-            ?: error("El blog no tiene entradas.")
+            ?: error(tr("El blog no tiene entradas.", "The blog has no entries.", "O blog não tem entradas."))
 
         val (path, cardHtml) = card
         val title = Regex("""<h[12][^>]*>(.*?)</h[12]>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
             .find(cardHtml)?.groupValues?.get(1)?.let(::plainText)
             ?.takeIf { it.isNotBlank() }
-            ?: error("La entrada del blog no tiene título.")
+            ?: error(tr("La entrada del blog no tiene título.", "The blog entry has no title.", "A entrada do blog não tem título."))
         val published = Regex("""<time[^>]*>(.*?)</time>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
             .find(cardHtml)?.groupValues?.get(1)?.let(::plainText)
             ?.takeIf { it.isNotBlank() }
@@ -93,7 +93,7 @@ object Blog {
 
         val postUrl = "https://klisee.com$path"
         // La descarga va siempre al blog de F3R, y el botón de la portada usa este mismo enlace.
-        val download = Link(label = "Descargar Pokémon Reloaded", url = GAME_DOWNLOAD_URL)
+        val download = Link(label = tr("Descargar Pokémon Reloaded", "Download Pokémon Reloaded", "Baixar Pokémon Reloaded"), url = GAME_DOWNLOAD_URL)
         return Post(
             title = title,
             version = newestVersion(title, listOf(download)),

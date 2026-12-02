@@ -94,7 +94,7 @@ actual fun TouchEditorScreen(settings: SettingsStore, onBack: () -> Unit) {
                 savedText = TouchLayouts.encode(values)
                 onBack()
             }
-            .onFailure { error = it.message ?: "No se pudo guardar." }
+            .onFailure { error = it.message ?: tr("No se pudo guardar.", "Could not save.", "Não foi possível salvar.") }
     }
 
     fun exit() {
@@ -208,33 +208,33 @@ actual fun TouchEditorScreen(settings: SettingsStore, onBack: () -> Unit) {
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
-            title = { Text("Restablecer ${profile.title}") },
-            text = { Text("Se recuperan posiciones, tamaños y visibilidad originales de este perfil. Los otros perfiles se conservan.") },
+            title = { Text(tr("Restablecer ${profile.title}", "Reset ${profile.title}", "Redefinir ${profile.title}")) },
+            text = { Text(tr("Se recuperan posiciones, tamaños y visibilidad originales de este perfil. Los otros perfiles se conservan.", "This profile's original positions, sizes and visibility are restored. Other profiles are kept.", "As posições, tamanhos e visibilidade originais deste perfil são restaurados. Os outros perfis são mantidos.")) },
             confirmButton = {
                 TextButton(onClick = {
                     values = TouchLayouts.resetProfile(values, profile)
                     selectedId = TouchLayouts.controlsFor(profile, values).firstOrNull()?.id.orEmpty()
                     confirmReset = false
-                }) { Text("Restablecer") }
+                }) { Text(tr("Restablecer", "Reset", "Redefinir")) }
             },
-            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(tr("Cancelar", "Cancel", "Cancelar")) } },
         )
     }
     if (confirmExit) {
         AlertDialog(
             onDismissRequest = { confirmExit = false },
-            title = { Text("¿Salir sin guardar?") },
-            text = { Text("Hay cambios en los controles que todavía no guardaste.") },
-            confirmButton = { TextButton(onClick = { confirmExit = false; onBack() }) { Text("Descartar y salir") } },
-            dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Seguir editando") } },
+            title = { Text(tr("¿Salir sin guardar?", "Exit without saving?", "Sair sem salvar?")) },
+            text = { Text(tr("Hay cambios en los controles que todavía no guardaste.", "You have control changes that you haven't saved yet.", "Há alterações nos controles que você ainda não salvou.")) },
+            confirmButton = { TextButton(onClick = { confirmExit = false; onBack() }) { Text(tr("Descartar y salir", "Discard and exit", "Descartar e sair")) } },
+            dismissButton = { TextButton(onClick = { confirmExit = false }) { Text(tr("Seguir editando", "Keep editing", "Continuar editando")) } },
         )
     }
     error?.let { message ->
         AlertDialog(
             onDismissRequest = { error = null },
-            title = { Text("No se pudo guardar") },
+            title = { Text(tr("No se pudo guardar", "Could not save", "Não foi possível salvar")) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { error = null }) { Text("Aceptar") } },
+            confirmButton = { TextButton(onClick = { error = null }) { Text(tr("Aceptar", "OK", "OK")) } },
         )
     }
 }
@@ -247,9 +247,9 @@ private fun EditorHeader(
 ) {
     var profileMenu by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = onBack) { Text("Volver") }
+        TextButton(onClick = onBack) { Text(tr("Volver", "Back", "Voltar")) }
         Box {
-            OutlinedButton(onClick = { profileMenu = true }) { Text("Perfil: ${profile.title}") }
+            OutlinedButton(onClick = { profileMenu = true }) { Text(tr("Perfil: ${profile.title}", "Profile: ${profile.title}", "Perfil: ${profile.title}")) }
             DropdownMenu(expanded = profileMenu, onDismissRequest = { profileMenu = false }) {
                 TouchProfile.entries.forEach { item ->
                     DropdownMenuItem(text = { Text(item.title) }, onClick = {
@@ -307,12 +307,12 @@ private fun EditorPreviewPane(
             )
         }
         Text(
-            "Arrastrá un control para moverlo. También podés elegirlo en la lista.",
+            tr("Arrastrá un control para moverlo. También podés elegirlo en la lista.", "Drag a control to move it. You can also pick it from the list.", "Arraste um controle para movê-lo. Você também pode escolhê-lo na lista."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            "El juego cambia de perfil automáticamente.",
+            tr("El juego cambia de perfil automáticamente.", "The game switches profiles automatically.", "O jogo muda de perfil automaticamente."),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary,
         )
@@ -347,14 +347,14 @@ private fun EditorPanel(
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Personalizar controles", style = MaterialTheme.typography.titleMedium)
+                Text(tr("Personalizar controles", "Customize controls", "Personalizar controles"), style = MaterialTheme.typography.titleMedium)
                 if (profile != TouchProfile.MENU) {
                     Box {
                         OutlinedButton(
                             onClick = { addMenu = true },
                             enabled = candidates.isNotEmpty(),
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Agregar botón") }
+                        ) { Text(tr("Agregar botón", "Add button", "Adicionar botão")) }
                         DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }, modifier = Modifier.heightIn(max = 240.dp)) {
                             candidates.forEach { spec ->
                                 DropdownMenuItem(text = { Text(spec.title) }, onClick = {
@@ -366,7 +366,7 @@ private fun EditorPanel(
                     }
                 }
                 if (selected == null) {
-                    Text("Sin controles para editar en este perfil.", style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Sin controles para editar en este perfil.", "No controls to edit in this profile.", "Nenhum controle para editar neste perfil."), style = MaterialTheme.typography.bodyMedium)
                 } else {
                     val placement = TouchLayouts.placement(values, profile, selected)
                     Box {
@@ -376,7 +376,7 @@ private fun EditorPanel(
                         DropdownMenu(expanded = controlMenu, onDismissRequest = { controlMenu = false }, modifier = Modifier.heightIn(max = 240.dp)) {
                             controls.forEach { spec ->
                                 val shown = TouchLayouts.placement(values, profile, spec).visible
-                                DropdownMenuItem(text = { Text(spec.title + if (shown) "" else " · oculto") }, onClick = {
+                                DropdownMenuItem(text = { Text(spec.title + if (shown) "" else tr(" · oculto", " · hidden", " · oculto")) }, onClick = {
                                     onSelect(spec.id)
                                     controlMenu = false
                                 })
@@ -384,10 +384,10 @@ private fun EditorPanel(
                         }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Visible", style = MaterialTheme.typography.bodyMedium)
+                        Text(tr("Visible", "Visible", "Visível"), style = MaterialTheme.typography.bodyMedium)
                         Switch(checked = placement.visible, onCheckedChange = { onChange(selected, placement.copy(visible = it)) })
                     }
-                    Text("Tamaño: ${(placement.scale * 100).roundToInt()} %", style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Tamaño: ${(placement.scale * 100).roundToInt()} %", "Size: ${(placement.scale * 100).roundToInt()} %", "Tamanho: ${(placement.scale * 100).roundToInt()} %"), style = MaterialTheme.typography.bodyMedium)
                     Slider(value = placement.scale, onValueChange = { onChange(selected, placement.copy(scale = it)) }, valueRange = .5f..2f, steps = 29)
                     Text("Horizontal: ${(placement.x * 100).roundToInt()} %", style = MaterialTheme.typography.labelMedium)
                     Slider(value = placement.x, onValueChange = { onChange(selected, placement.copy(x = it)) }, valueRange = 0f..1f)
@@ -395,16 +395,16 @@ private fun EditorPanel(
                     Slider(value = placement.y, onValueChange = { onChange(selected, placement.copy(y = it)) }, valueRange = 0f..1f)
                     TextButton(onClick = { onChange(selected, TouchLayouts.original(selected, profile)) }) {
                         androidx.compose.material3.Icon(Icons.Filled.RestartAlt, contentDescription = null)
-                        Text("Restablecer este control")
+                        Text(tr("Restablecer este control", "Reset this control", "Redefinir este controle"))
                     }
                     if (TouchLayouts.added(profile, selected)) {
-                        TextButton(onClick = onRemove) { Text("Quitar de este perfil") }
+                        TextButton(onClick = onRemove) { Text(tr("Quitar de este perfil", "Remove from this profile", "Remover deste perfil")) }
                     }
-                    OutlinedButton(onClick = onReset, modifier = Modifier.fillMaxWidth()) { Text("Restablecer perfil") }
+                    OutlinedButton(onClick = onReset, modifier = Modifier.fillMaxWidth()) { Text(tr("Restablecer perfil", "Reset profile", "Redefinir perfil")) }
                 }
             }
             Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
-                Text("Guardar y salir")
+                Text(tr("Guardar y salir", "Save and exit", "Salvar e sair"))
             }
         }
     }

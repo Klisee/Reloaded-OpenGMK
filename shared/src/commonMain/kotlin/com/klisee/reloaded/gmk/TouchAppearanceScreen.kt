@@ -57,7 +57,7 @@ fun TouchAppearanceScreen(settings: SettingsStore, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 colors = reloadedTopBarColors(),
-                title = { Text("Apariencia de controles", modifier = Modifier.padding(start = 2.dp)) },
+                title = { Text(tr("Apariencia de controles", "Controls appearance", "Aparência dos controles"), modifier = Modifier.padding(start = 2.dp)) },
                 navigationIcon = { ReloadedBackButton(onBack) },
             )
         },
@@ -68,12 +68,12 @@ fun TouchAppearanceScreen(settings: SettingsStore, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                "Se guarda automáticamente y se aplica al iniciar el juego. La opacidad se mantiene en Ajustes.",
+                tr("Se guarda automáticamente y se aplica al iniciar el juego. La opacidad se mantiene en Ajustes.", "Saved automatically and applied when the game starts. Opacity is kept in Settings.", "Salvo automaticamente e aplicado ao iniciar o jogo. A opacidade fica em Ajustes."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             AppearancePreview(appearance)
-            Text("Estilo gráfico", style = MaterialTheme.typography.titleMedium)
+            Text(tr("Estilo gráfico", "Graphic style", "Estilo gráfico"), style = MaterialTheme.typography.titleMedium)
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -88,14 +88,14 @@ fun TouchAppearanceScreen(settings: SettingsStore, onBack: () -> Unit) {
             }
             Text(
                 when (appearance.style) {
-                    TouchStyle.ORIGINAL -> "Los sprites del propio juego, semitransparentes."
-                    TouchStyle.MINIMAL -> "Botones suaves con anillos y etiquetas limpias."
-                    TouchStyle.PIXEL -> "Botones con relieve, al estilo Pixel."
+                    TouchStyle.ORIGINAL -> tr("Los sprites del propio juego, semitransparentes.", "The game's own sprites, semi-transparent.", "Os sprites do próprio jogo, semitransparentes.")
+                    TouchStyle.MINIMAL -> tr("Botones suaves con anillos y etiquetas limpias.", "Soft buttons with rings and clean labels.", "Botões suaves com anéis e rótulos limpos.")
+                    TouchStyle.PIXEL -> tr("Botones con relieve, al estilo Pixel.", "Buttons with relief, Pixel-style.", "Botões com relevo, no estilo Pixel.")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text("Color de los botones", style = MaterialTheme.typography.titleMedium)
+            Text(tr("Color de los botones", "Button color", "Cor dos botões"), style = MaterialTheme.typography.titleMedium)
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -106,8 +106,8 @@ fun TouchAppearanceScreen(settings: SettingsStore, onBack: () -> Unit) {
                     label = { Text("Original") },
                 )
                 listOf(
-                    "63E0CA" to "Menta", "59A8FF" to "Azul", "FF786E" to "Rojo",
-                    "FFD166" to "Dorado", "C69CFF" to "Violeta", "FFFFFF" to "Blanco",
+                    "63E0CA" to tr("Menta", "Mint", "Menta"), "59A8FF" to tr("Azul", "Blue", "Azul"), "FF786E" to tr("Rojo", "Red", "Vermelho"),
+                    "FFD166" to tr("Dorado", "Gold", "Dourado"), "C69CFF" to tr("Violeta", "Violet", "Violeta"), "FFFFFF" to tr("Blanco", "White", "Branco"),
                 ).forEach { (hex, label) ->
                     FilterChip(
                         selected = appearance.colorHex == hex,
@@ -125,25 +125,25 @@ fun TouchAppearanceScreen(settings: SettingsStore, onBack: () -> Unit) {
                     customHex = raw.filter { it in '0'..'9' || it.lowercaseChar() in 'a'..'f' }.take(6).uppercase()
                     if (customHex.length == 6) update(appearance.copy(colorHex = customHex))
                 },
-                label = { Text("Color personalizado · HEX") },
+                label = { Text(tr("Color personalizado · HEX", "Custom color · HEX", "Cor personalizada · HEX")) },
                 prefix = { Text("#") },
                 singleLine = true,
-                supportingText = { Text("Seis caracteres, por ejemplo 63E0CA") },
+                supportingText = { Text(tr("Seis caracteres, por ejemplo 63E0CA", "Six characters, for example 63E0CA", "Seis caracteres, por exemplo 63E0CA")) },
                 modifier = Modifier.fillMaxWidth(),
             )
             AppearanceToggle(
-                title = "Animaciones al pulsar",
-                description = "Reducción y cambio de brillo rápidos al tocar.",
+                title = tr("Animaciones al pulsar", "Press animations", "Animações ao pressionar"),
+                description = tr("Reducción y cambio de brillo rápidos al tocar.", "Quick shrink and brightness change when tapping.", "Redução e mudança de brilho rápidas ao tocar."),
                 checked = appearance.animations,
                 onChange = { update(appearance.copy(animations = it)) },
             )
             AppearanceToggle(
-                title = "Vibración táctil",
-                description = "Un pulso breve al presionar. Respeta la respuesta táctil de Android.",
+                title = tr("Vibración táctil", "Haptic vibration", "Vibração tátil"),
+                description = tr("Un pulso breve al presionar. Respeta la respuesta táctil de Android.", "A short pulse on press. Respects Android's haptic feedback setting.", "Um pulso breve ao pressionar. Respeita a resposta tátil do Android."),
                 checked = appearance.haptics,
                 onChange = { update(appearance.copy(haptics = it)) },
             )
-            Text("Intensidad", style = MaterialTheme.typography.titleMedium)
+            Text(tr("Intensidad", "Intensity", "Intensidade"), style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TouchStrength.entries.forEach { strength ->
                     FilterChip(
@@ -159,7 +159,7 @@ fun TouchAppearanceScreen(settings: SettingsStore, onBack: () -> Unit) {
                     customHex = ""
                     update(TouchAppearance())
                 },
-            ) { Text("Restablecer apariencia y respuesta") }
+            ) { Text(tr("Restablecer apariencia y respuesta", "Reset appearance and feedback", "Redefinir aparência e resposta")) }
         }
     }
 }

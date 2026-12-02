@@ -1,5 +1,7 @@
 package com.klisee.reloaded.gmk.update
 
+import com.klisee.reloaded.gmk.tr
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -64,8 +66,8 @@ abstract class JvmUpdateBridge(private val root: File) : UpdatePlatformBridge {
         withContext(Dispatchers.IO) {
             // Sin digest no se descarga: es la única forma de saber que llegó lo que GitHub publicó.
             val expected = asset.sha256
-                ?: throw DigestMismatch("La release no publica el SHA-256 de ${asset.name}")
-            require(asset.size in 1..MAX_DOWNLOAD_BYTES) { "Tamaño de descarga inválido: ${asset.size}" }
+                ?: throw DigestMismatch(tr("La release no publica el SHA-256 de ${asset.name}", "The release does not publish the SHA-256 of ${asset.name}", "A release não publica o SHA-256 de ${asset.name}"))
+            require(asset.size in 1..MAX_DOWNLOAD_BYTES) { tr("Tamaño de descarga inválido: ${asset.size}", "Invalid download size: ${asset.size}", "Tamanho de download inválido: ${asset.size}") }
 
             // El nombre final lo decide el paquete publicado, no el que esperábamos: si el
             // empaquetador lo llamó de otra forma, se guarda tal cual para que el sistema sepa
@@ -87,10 +89,10 @@ abstract class JvmUpdateBridge(private val root: File) : UpdatePlatformBridge {
                 }
                 connection.connect()
                 if (connection.responseCode !in 200..299) {
-                    error("La descarga respondió ${connection.responseCode}")
+                    error(tr("La descarga respondió ${connection.responseCode}", "The download responded with ${connection.responseCode}", "O download respondeu com ${connection.responseCode}"))
                 }
                 val declared = connection.contentLengthLong
-                require(declared < 0 || declared == asset.size) { "El tamaño anunciado no coincide" }
+                require(declared < 0 || declared == asset.size) { tr("El tamaño anunciado no coincide", "The announced size does not match", "O tamanho anunciado não corresponde") }
 
                 val digest = MessageDigest.getInstance("SHA-256")
                 var downloaded = 0L
@@ -102,7 +104,7 @@ abstract class JvmUpdateBridge(private val root: File) : UpdatePlatformBridge {
                             val count = input.read(buffer)
                             if (count < 0) break
                             downloaded += count
-                            require(downloaded <= asset.size) { "La descarga superó el tamaño esperado" }
+                            require(downloaded <= asset.size) { tr("La descarga superó el tamaño esperado", "The download exceeded the expected size", "O download excedeu o tamanho esperado") }
                             output.write(buffer, 0, count)
                             digest.update(buffer, 0, count)
                             onProgress(((downloaded * 100) / asset.size).toInt().coerceIn(0, 100))
@@ -110,13 +112,13 @@ abstract class JvmUpdateBridge(private val root: File) : UpdatePlatformBridge {
                     }
                 }
                 if (downloaded != asset.size) {
-                    throw DigestMismatch("La descarga quedó incompleta ($downloaded de ${asset.size} bytes)")
+                    throw DigestMismatch(tr("La descarga quedó incompleta ($downloaded de ${asset.size} bytes)", "The download is incomplete ($downloaded of ${asset.size} bytes)", "O download ficou incompleto ($downloaded de ${asset.size} bytes)"))
                 }
                 if (!MessageDigest.isEqual(digest.digest(), expected)) {
-                    throw DigestMismatch("El SHA-256 no coincide con el publicado")
+                    throw DigestMismatch(tr("El SHA-256 no coincide con el publicado", "The SHA-256 does not match the published one", "O SHA-256 não corresponde ao publicado"))
                 }
                 // `renameTo` es atómico en el mismo sistema de archivos y evita dejar un archivo a medias.
-                check(partial.renameTo(target)) { "No pude mover el instalador descargado" }
+                check(partial.renameTo(target)) { tr("No pude mover el instalador descargado", "Could not move the downloaded installer", "Não consegui mover o instalador baixado") }
                 onProgress(100)
                 target.absolutePath
             } finally {
@@ -133,7 +135,7 @@ abstract class JvmUpdateBridge(private val root: File) : UpdatePlatformBridge {
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
         }
         connection.connect()
-        if (connection.responseCode !in 200..299) error("GitHub respondió ${connection.responseCode}")
+        if (connection.responseCode !in 200..299) error(tr("GitHub respondió ${connection.responseCode}", "GitHub responded with ${connection.responseCode}", "O GitHub respondeu com ${connection.responseCode}"))
         return connection.inputStream.bufferedReader().use { it.readText() }
     }
 

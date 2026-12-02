@@ -8,7 +8,7 @@ class FilePickedFile(val file: File) : PickedFile {
 }
 
 fun PickedFile.requireJvmFile(): File =
-    (this as? FilePickedFile)?.file ?: error("Archivo no válido en JVM: $name")
+    (this as? FilePickedFile)?.file ?: error(tr("Archivo no válido en JVM: $name", "Invalid file on JVM: $name", "Arquivo inválido na JVM: $name"))
 
 class JvmGameStore(private val delegate: GameRepository) : GameStore {
     override fun status(): GameStatus = when (val status = delegate.status()) {
@@ -61,18 +61,20 @@ class JvmGameStore(private val delegate: GameRepository) : GameStore {
     override fun modsEnabled(): Boolean = delegate.modsEnabled()
 
     override fun mods(): List<ModEntry> = delegate.mods().map {
-        ModEntry(it.id, it.name, it.version, it.author, it.description, it.enabled, it.nameEn, it.descriptionEn)
+        ModEntry(it.id, it.name, it.version, it.author, it.description, it.enabled, it.nameEn, it.descriptionEn, it.namePt, it.descriptionPt)
     }
 
     override fun setModsEnabled(enabled: Boolean) = delegate.setModsEnabled(enabled)
 
-    override fun setModEnabled(entry: ModEntry, enabled: Boolean) {
-        val current = delegate.mods().firstOrNull { it.id == entry.id } ?: return
-        delegate.setModEnabled(current, enabled)
+    override fun setModEnabled(entry: ModEntry, enabled: Boolean): List<ModEntry> {
+        val current = delegate.mods().firstOrNull { it.id == entry.id } ?: return emptyList()
+        return delegate.setModEnabled(current, enabled).map {
+            ModEntry(it.id, it.name, it.version, it.author, it.description, false, it.nameEn, it.descriptionEn, it.namePt, it.descriptionPt)
+        }
     }
 
     override fun logText(): String =
-        runCatching { delegate.logFile.readText() }.getOrDefault("No pude leer los logs.")
+        runCatching { delegate.logFile.readText() }.getOrDefault(tr("No pude leer los logs.", "Couldn't read the logs.", "Não consegui ler os logs."))
 }
 
 
@@ -111,9 +113,9 @@ actual fun readLog(repo: GameStore): String {
     }.getOrNull()
     val kept = runCatching { repo.logText().takeLast(32_000) }.getOrNull()
     if (!logcat.isNullOrEmpty()) {
-        return if (kept.isNullOrBlank()) logcat else "$logcat\n\n--- de antes de reiniciar ---\n$kept"
+        return if (kept.isNullOrBlank()) logcat else tr("$logcat\n\n--- de antes de reiniciar ---\n$kept", "$logcat\n\n--- from before the restart ---\n$kept", "$logcat\n\n--- de antes da reinicialização ---\n$kept")
     }
-    return kept?.takeLast(64_000)?.ifBlank { "Todavía no hay logs. Juega una vez para generarlos." }
-        ?: "No pude leer los logs."
+    return kept?.takeLast(64_000)?.ifBlank { tr("Todavía no hay logs. Juega una vez para generarlos.", "No logs yet. Play once to generate them.", "Ainda não há logs. Jogue uma vez para gerá-los.") }
+        ?: tr("No pude leer los logs.", "Couldn't read the logs.", "Não consegui ler os logs.")
 }
 

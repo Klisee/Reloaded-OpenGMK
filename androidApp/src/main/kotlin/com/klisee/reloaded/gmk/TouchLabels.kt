@@ -13,7 +13,7 @@ object TouchLabels {
         "PKM", "SEL", "ESC", "OK", "C+P",
         "O", "M", "E", "T", "L", "P",
         "Z", "X", "C", "V", "B", "S", "A", "N",
-        "Girar", "F1",
+        tr("Girar", "Rotate", "Girar"), "F1",
         "Shift", "Alt", "Ctrl", "D", "F3", "H", "K",
     )
 

@@ -8,7 +8,9 @@
 - La fila de botones de arriba recupera el orden de la versión de Android, con el chat incluido. La G ya no sale por defecto, aunque se puede añadir desde el editor.
 - Importar controles de Pokémon Reloaded Android: ya se leen sus paquetes de controles (`manifest.json`) y la migración al actualizar desde esa app ya no se interrumpe si un valor viene raro.
 - Importar el zip del juego funciona en más dispositivos: se corrigen los nombres con acentos que fallaban en Android 13 y 14.
-- Los mods pasan a llamarse Shaders, con 11 incluidos: CRT, Game Boy, Bilineal, Bilineal nítido, Scale2x, Rejilla LCD, Líneas de escaneo, Sepia, Blanco y negro, Color GBA y Resplandor. Se pueden combinar y también se activan desde dentro del juego.
+- Los mods pasan a llamarse Shaders, con 53 incluidos: CRT, Game Boy, Game Boy Color, Escala x4 (pixel art suavizado), Bilineal, Rejilla LCD, Líneas de escaneo, VHS, Cyberpunk, Semitono, Cámara térmica, Cine negro y muchos más. Se pueden tener hasta 2 activos a la vez (al activar un tercero se apaga el más antiguo) y también se activan desde dentro del juego.
+- Portugués: la interfaz y el juego (1.9.3) se pueden ver en portugués. El idioma se elige en Ajustes → Idioma, que ahora es un submenú.
+- Ajustes: todos los textos de la interfaz están traducidos al español, inglés y portugués.
 - Lo nuevo está traducido al inglés.
 - Reloaded Online ya no forma parte de Reloaded OpenGMK. En su lugar hay una tarjeta que lleva al Online de Zibelan: https://reloadedonline.duckdns.org/
 

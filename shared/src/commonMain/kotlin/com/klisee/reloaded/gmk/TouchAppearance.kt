@@ -5,23 +5,29 @@ package com.klisee.reloaded.gmk
 ///
 /// Son dos formas de jugar, no dos capas: cuando se eligen los oficiales, el launcher calla los
 /// suyos del todo y el juego pone los que trae desde The Last Beta 1.9.3.
-enum class TouchControls(val id: String, val title: String) {
+enum class TouchControls(val id: String, private val titleOf: () -> String) {
     /// Los controles del launcher, la implementación de siempre.
-    DEFAULT("default", "Diseño por defecto"),
+    DEFAULT("default", { tr("Diseño por defecto", "Default design", "Design padrão") }),
     /// La interfaz táctil que dibuja el propio juego.
-    OFFICIAL("official", "Controles oficiales"),
+    OFFICIAL("official", { tr("Controles oficiales", "Official controls", "Controles oficiais") }),;
+
+    val title: String get() = titleOf()
 }
 
 /// Aspecto de los controles del launcher. No interviene cuando se usan los oficiales.
-enum class TouchStyle(val id: String, val title: String) {
+enum class TouchStyle(val id: String, private val titleOf: () -> String) {
     /// Los sprites originales del juego.
-    ORIGINAL("original", "Original"),
-    MINIMAL("minimal", "Minimalista"),
-    PIXEL("pixel", "Pixel"),
+    ORIGINAL("original", { "Original" }),
+    MINIMAL("minimal", { tr("Minimalista", "Minimalist", "Minimalista") }),
+    PIXEL("pixel", { "Pixel" }),;
+
+    val title: String get() = titleOf()
 }
 
-enum class TouchStrength(val title: String, val scale: Float) {
-    SOFT("Suave", .5f), MEDIUM("Media", .7f), STRONG("Fuerte", 1f)
+enum class TouchStrength(private val titleOf: () -> String, val scale: Float) {
+    SOFT({ tr("Suave", "Soft", "Suave") }, .5f), MEDIUM({ tr("Media", "Medium", "Média") }, .7f), STRONG({ tr("Fuerte", "Strong", "Forte") }, 1f);
+
+    val title: String get() = titleOf()
 }
 
 data class TouchAppearance(

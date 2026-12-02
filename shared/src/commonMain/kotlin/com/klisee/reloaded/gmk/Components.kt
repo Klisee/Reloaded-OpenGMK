@@ -102,11 +102,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 enum class AppTab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
-    Home("Inicio", Icons.Outlined.Home, Icons.Filled.Home),
-    Saves("Partidas", Icons.Outlined.Save, Icons.Filled.Save),
+    Home(tr("Inicio", "Home", "Início"), Icons.Outlined.Home, Icons.Filled.Home),
+    Saves(tr("Partidas", "Saves", "Jogos salvos"), Icons.Outlined.Save, Icons.Filled.Save),
     Mods("Shaders", Icons.Outlined.Build, Icons.Filled.Build),
     Logs("Logs", Icons.Outlined.Description, Icons.Filled.Description),
-    Settings("Ajustes", Icons.Outlined.Settings, Icons.Filled.Settings),
+    Settings(tr("Ajustes", "Settings", "Configurações"), Icons.Outlined.Settings, Icons.Filled.Settings),
 }
 
 val MaterialTabs = listOf(AppTab.Home, AppTab.Logs, AppTab.Settings)
@@ -114,7 +114,7 @@ val MaterialTabs = listOf(AppTab.Home, AppTab.Logs, AppTab.Settings)
 val BottomNavSpace = 104.dp
 
 fun formatBytes(bytes: Long): String = when {
-    bytes <= 0 -> "sin datos"
+    bytes <= 0 -> tr("sin datos", "no data", "sem dados")
     bytes >= 1L shl 30 -> "%.1f GB".format(bytes / (1L shl 30).toDouble())
     bytes >= 1L shl 20 -> "%.0f MB".format(bytes / (1L shl 20).toDouble())
     else -> "%.0f KB".format(bytes / 1024.0)
@@ -344,7 +344,7 @@ fun ReloadedBackButton(onBack: () -> Unit) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Volver",
+                    contentDescription = tr("Volver", "Back", "Voltar"),
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(22.dp),
                 )
@@ -412,13 +412,13 @@ fun DesktopSidebar(
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text("Reloaded OpenGMK", style = MaterialTheme.typography.titleMedium)
-                    Text("Launcher de Pokémon Reloaded", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Launcher de Pokémon Reloaded", "Pokémon Reloaded launcher", "Launcher de Pokémon Reloaded"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
             Spacer(Modifier.height(18.dp))
             Text(
-                "NAVEGACIÓN",
+                tr("NAVEGACIÓN", "NAVIGATION", "NAVEGAÇÃO"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 12.dp),
@@ -463,7 +463,7 @@ fun DesktopSidebar(
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Reloaded OpenGMK", style = MaterialTheme.typography.labelLarge)
                     Text("v$version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Motor OpenGMK · ${platformLabel()}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Motor OpenGMK · ${platformLabel()}", "OpenGMK engine · ${platformLabel()}", "Motor OpenGMK · ${platformLabel()}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -519,7 +519,7 @@ fun PcSidebar(
                 Column {
                     Text("Reloaded OpenGMK", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        "Launcher de Pokémon Reloaded",
+                        tr("Launcher de Pokémon Reloaded", "Pokémon Reloaded launcher", "Launcher de Pokémon Reloaded"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -587,7 +587,7 @@ fun PcSidebar(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "Mando",
+                    tr("Mando", "Controller", "Controle"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

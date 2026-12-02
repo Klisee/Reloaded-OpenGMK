@@ -134,7 +134,7 @@ class AppSettings(private val root: File) : SettingsStore {
     fun spriteFile(hash: String): File = File(root, "touch-sprites/$hash.png")
 
     override fun stageSprite(id: String, bytes: ByteArray): String {
-        require(bytes.isNotEmpty()) { "La imagen está vacía." }
+        require(bytes.isNotEmpty()) { tr("La imagen está vacía.", "The image is empty.", "A imagem está vazia.") }
         val hash = java.security.MessageDigest.getInstance("SHA-256")
             .digest(bytes).joinToString("") { "%02x".format(it) }
         val target = spriteFile(hash)

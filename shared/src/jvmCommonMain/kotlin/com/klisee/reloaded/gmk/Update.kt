@@ -46,7 +46,7 @@ object Update {
             setRequestProperty("Accept", "application/vnd.github+json")
         }
         connection.connect()
-        if (connection.responseCode !in 200..299) error("GitHub respondió ${connection.responseCode}.")
+        if (connection.responseCode !in 200..299) error(tr("GitHub respondió ${connection.responseCode}.", "GitHub responded with ${connection.responseCode}.", "O GitHub respondeu com ${connection.responseCode}."))
         return connection.inputStream.bufferedReader().use { it.readText() }
     }
 }

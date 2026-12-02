@@ -237,7 +237,7 @@ fun DiscordCommunityButton(
         )
         Spacer(Modifier.width(10.dp))
         Text(
-            "Únete al Discord",
+            tr("Únete al Discord", "Join the Discord", "Entre no Discord"),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             maxLines = 1,

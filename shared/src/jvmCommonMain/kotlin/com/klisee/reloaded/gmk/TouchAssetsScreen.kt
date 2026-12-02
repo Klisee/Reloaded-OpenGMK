@@ -68,8 +68,8 @@ actual fun TouchAssetsScreen(
             if (file == null) return@onPickImage
             runCatching {
                 appSettings.stageSprite(key, file.readBytes())
-                message = "Sprite guardado. Se aplicará al iniciar el juego."
-            }.onFailure { message = it.message ?: "No pude leer el PNG." }
+                message = tr("Sprite guardado. Se aplicará al iniciar el juego.", "Sprite saved. It will be applied when the game starts.", "Sprite salvo. Será aplicado ao iniciar o jogo.")
+            }.onFailure { message = it.message ?: tr("No pude leer el PNG.", "Couldn't read the PNG.", "Não consegui ler o PNG.") }
         }
     }
 
@@ -77,7 +77,7 @@ actual fun TouchAssetsScreen(
         topBar = {
             TopAppBar(
                 colors = reloadedTopBarColors(),
-                title = { Text("Sprites y paquetes", modifier = Modifier.padding(start = 2.dp)) },
+                title = { Text(tr("Sprites y paquetes", "Sprites and packs", "Sprites e pacotes"), modifier = Modifier.padding(start = 2.dp)) },
                 navigationIcon = { ReloadedBackButton(onBack) },
             )
         },
@@ -87,14 +87,14 @@ actual fun TouchAssetsScreen(
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Sprites personalizados", style = MaterialTheme.typography.titleLarge)
+            Text(tr("Sprites personalizados", "Custom sprites", "Sprites personalizados"), style = MaterialTheme.typography.titleLarge)
             Text(
-                "Elige un PNG para cada botón o para la base y la palanca del joystick. Se guarda en la app y se aplica al iniciar el juego.",
+                tr("Elige un PNG para cada botón o para la base y la palanca del joystick. Se guarda en la app y se aplica al iniciar el juego.", "Choose a PNG for each button or for the joystick base and stick. It is saved in the app and applied when the game starts.", "Escolha um PNG para cada botão ou para a base e a alavanca do joystick. Ele é salvo no app e aplicado ao iniciar o jogo."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Box {
                 OutlinedButton(onClick = { profileMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Perfil: ${profile.title}")
+                    Text(tr("Perfil: ${profile.title}", "Profile: ${profile.title}", "Perfil: ${profile.title}"))
                 }
                 DropdownMenu(expanded = profileMenu, onDismissRequest = { profileMenu = false }) {
                     listOf(TouchProfile.WORLD, TouchProfile.BATTLE).forEach { item ->
@@ -117,7 +117,7 @@ actual fun TouchAssetsScreen(
                     TouchSpriteCatalog.targets.forEach { item ->
                         DropdownMenuItem(
                             text = {
-                                Text(item.title + if (TouchSpriteCatalog.storageKey(item.id, profile) in stored) " · personalizado" else "")
+                                Text(item.title + if (TouchSpriteCatalog.storageKey(item.id, profile) in stored) tr(" · personalizado", " · custom", " · personalizado") else "")
                             },
                             onClick = { selected = item.id; targetMenu = false },
                         )
@@ -138,47 +138,47 @@ actual fun TouchAssetsScreen(
                             modifier = Modifier.fillMaxSize().padding(16.dp).clip(RoundedCornerShape(12.dp)),
                         )
                     } else {
-                        Text("Apariencia original", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("Apariencia original", "Original appearance", "Aparência original"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
             Text(
-                if (customFile != null) "Sprite personalizado" else "Apariencia original del control",
+                if (customFile != null) tr("Sprite personalizado", "Custom sprite", "Sprite personalizado") else tr("Apariencia original del control", "Original appearance of the control", "Aparência original do controle"),
                 style = MaterialTheme.typography.labelLarge,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = ::choose, modifier = Modifier.weight(1f)) { Text("Elegir PNG") }
+                Button(onClick = ::choose, modifier = Modifier.weight(1f)) { Text(tr("Elegir PNG", "Choose PNG", "Escolher PNG")) }
                 OutlinedButton(
                     onClick = {
                         appSettings.resetSprite(key)
-                        message = "Sprite original restaurado."
+                        message = tr("Sprite original restaurado.", "Original sprite restored.", "Sprite original restaurado.")
                     },
                     enabled = effective != null,
                     modifier = Modifier.weight(1f),
-                ) { Text("Restaurar original") }
+                ) { Text(tr("Restaurar original", "Restore original", "Restaurar original")) }
             }
             Text(
-                "Hasta 8 MB. Se conserva la proporción. A, M, E, P, L, T y PKM tienen sprites independientes en Exploración y Combate. Los demás comparten imagen. No cambia su función ni zona táctil.",
+                tr("Hasta 8 MB. Se conserva la proporción. A, M, E, P, L, T y PKM tienen sprites independientes en Exploración y Combate. Los demás comparten imagen. No cambia su función ni zona táctil.", "Up to 8 MB. The aspect ratio is preserved. A, M, E, P, L, T and PKM have independent sprites in Exploration and Battle. The rest share one image. This doesn't change their function or touch area.", "Até 8 MB. A proporção é mantida. A, M, E, P, L, T e PKM têm sprites independentes em Exploração e Combate. Os demais compartilham a imagem. Não altera a função nem a área de toque."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             TextButton(
                 onClick = {
                     appSettings.clearSprites()
-                    message = "Sprites originales restaurados."
+                    message = tr("Sprites originales restaurados.", "Original sprites restored.", "Sprites originais restaurados.")
                 },
                 enabled = stored.isNotEmpty(),
             ) {
                 Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(6.dp))
-                Text("Restaurar todos los sprites")
+                Text(tr("Restaurar todos los sprites", "Restore all sprites", "Restaurar todos os sprites"))
             }
             message?.let {
                 Text(it, color = MaterialTheme.colorScheme.primary)
             }
-            Text("Importar y exportar controles", style = MaterialTheme.typography.titleLarge)
+            Text(tr("Importar y exportar controles", "Import and export controls", "Importar e exportar controles"), style = MaterialTheme.typography.titleLarge)
             Text(
-                "El ZIP incluye posiciones, tamaños, visibilidad, estilo, color, opacidad y sprites. Las partidas no forman parte del paquete. También se pueden importar los paquetes exportados desde Pokémon Reloaded Android.",
+                tr("El ZIP incluye posiciones, tamaños, visibilidad, estilo, color, opacidad y sprites. Las partidas no forman parte del paquete. También se pueden importar los paquetes exportados desde Pokémon Reloaded Android.", "The ZIP includes positions, sizes, visibility, style, color, opacity and sprites. Saved games are not part of the pack. Packs exported from Pokémon Reloaded Android can also be imported.", "O ZIP inclui posições, tamanhos, visibilidade, estilo, cor, opacidade e sprites. Os jogos salvos não fazem parte do pacote. Também é possível importar os pacotes exportados do Pokémon Reloaded Android."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -189,21 +189,21 @@ actual fun TouchAssetsScreen(
                             if (file == null) return@onPickZip
                             runCatching {
                                 TouchPack.apply(appSettings, TouchPack.read(file.requireJvmFile()), applySettings = true, applySprites = true)
-                                message = "Controles importados."
-                            }.onFailure { message = it.message ?: "No pude importar el paquete." }
+                                message = tr("Controles importados.", "Controls imported.", "Controles importados.")
+                            }.onFailure { message = it.message ?: tr("No pude importar el paquete.", "Couldn't import the pack.", "Não consegui importar o pacote.") }
                         }
                     },
                     modifier = Modifier.weight(1f),
-                ) { Text("Importar paquete") }
+                ) { Text(tr("Importar paquete", "Import pack", "Importar pacote")) }
                 Button(
                     onClick = {
                         runCatching {
                             val file = TouchPack.export(appSettings, includeSprites = true)
-                            message = "Paquete exportado en ${file.absolutePath}"
-                        }.onFailure { message = it.message ?: "No pude exportar el paquete." }
+                            message = tr("Paquete exportado en ${file.absolutePath}", "Pack exported to ${file.absolutePath}", "Pacote exportado em ${file.absolutePath}")
+                        }.onFailure { message = it.message ?: tr("No pude exportar el paquete.", "Couldn't export the pack.", "Não consegui exportar o pacote.") }
                     },
                     modifier = Modifier.weight(1f),
-                ) { Text("Exportar paquete") }
+                ) { Text(tr("Exportar paquete", "Export pack", "Exportar pacote")) }
             }
         }
     }

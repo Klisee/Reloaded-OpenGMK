@@ -67,8 +67,14 @@ object TouchPack {
             "manifest.properties" in entries -> readCurrent(entries)
             "manifest.json" in entries -> readLegacy(entries)
             else -> error(
-                "El zip no es un paquete de controles. Hace falta uno exportado desde Reloaded OpenGMK " +
+                tr(
+                    "El zip no es un paquete de controles. Hace falta uno exportado desde Reloaded OpenGMK " +
                     "o desde Pokémon Reloaded Android.",
+                    "The zip is not a controls pack. You need one exported from Reloaded OpenGMK " +
+                    "or from Pokémon Reloaded Android.",
+                    "O zip não é um pacote de controles. É necessário um exportado do Reloaded OpenGMK " +
+                    "ou do Pokémon Reloaded Android.",
+                ),
             )
         }
     }
@@ -80,11 +86,11 @@ object TouchPack {
         ZipInputStream(file.inputStream().buffered()).use { zip ->
             var entry = zip.nextEntry
             while (entry != null) {
-                if (entries.size >= MAX_ENTRIES) error("El paquete tiene demasiados archivos.")
+                if (entries.size >= MAX_ENTRIES) error(tr("El paquete tiene demasiados archivos.", "The pack has too many files.", "O pacote tem arquivos demais."))
                 if (!entry.isDirectory) {
                     val bytes = readBounded(zip, MAX_ENTRY_BYTES)
                     total += bytes.size
-                    if (total > MAX_TOTAL_BYTES) error("El paquete es demasiado grande.")
+                    if (total > MAX_TOTAL_BYTES) error(tr("El paquete es demasiado grande.", "The pack is too large.", "O pacote é grande demais."))
                     entries[entry.name.replace('\\', '/')] = bytes
                 }
                 zip.closeEntry()
@@ -100,7 +106,7 @@ object TouchPack {
         while (true) {
             val n = input.read(buffer)
             if (n < 0) break
-            if (out.size().toLong() + n > limit) error("Un archivo del paquete supera el tamaño permitido.")
+            if (out.size().toLong() + n > limit) error(tr("Un archivo del paquete supera el tamaño permitido.", "A file in the pack exceeds the allowed size.", "Um arquivo do pacote excede o tamanho permitido."))
             out.write(buffer, 0, n)
         }
         return out.toByteArray()
@@ -119,7 +125,7 @@ object TouchPack {
 
     private fun readCurrent(entries: Map<String, ByteArray>): Pack {
         val values = Properties().apply { load(entries.getValue("manifest.properties").toString(Charsets.ISO_8859_1).reader()) }
-        if (values.getProperty("format") != FORMAT) error("El paquete no es de Reloaded OpenGMK.")
+        if (values.getProperty("format") != FORMAT) error(tr("El paquete no es de Reloaded OpenGMK.", "The pack is not from Reloaded OpenGMK.", "O pacote não é do Reloaded OpenGMK."))
         return Pack(
             layouts = TouchLayouts.parse(values.getProperty("layouts").orEmpty()),
             appearance = TouchAppearance.parse(values.getProperty("appearance").orEmpty()),
@@ -138,11 +144,11 @@ object TouchPack {
         val manifest = try {
             MiniJson.obj(entries.getValue("manifest.json").toString(Charsets.UTF_8))
         } catch (e: IllegalArgumentException) {
-            throw IllegalStateException("El paquete está dañado: ${e.message}", e)
+            throw IllegalStateException(tr("El paquete está dañado: ${e.message}", "The pack is corrupted: ${e.message}", "O pacote está corrompido: ${e.message}"), e)
         }
-        if (manifest["format"] != LEGACY_FORMAT) error("El paquete no es de Pokémon Reloaded Android.")
+        if (manifest["format"] != LEGACY_FORMAT) error(tr("El paquete no es de Pokémon Reloaded Android.", "The pack is not from Pokémon Reloaded Android.", "O pacote não é do Pokémon Reloaded Android."))
         val version = (manifest["version"] as? Double)?.toInt()
-        if (version == null || version !in 1..2) error("Formato de paquete no compatible (versión ${version ?: "desconocida"}).")
+        if (version == null || version !in 1..2) error(tr("Formato de paquete no compatible (versión ${version ?: "desconocida"}).", "Unsupported pack format (version ${version ?: "unknown"}).", "Formato de pacote não compatível (versão ${version ?: "desconhecida"})."))
 
         val percent = (manifest["opacity"] as? Double)?.toInt()
         val includesSprites = manifest["includesSprites"] == true

@@ -7,7 +7,7 @@ object TouchSpriteCatalog {
 
     val targets: List<Target> = TouchLayouts.controls.map {
         Target(it.id, if (it.joystick) "Joystick · base" else it.title)
-    } + Target("joystick-knob", "Joystick · palanca")
+    } + Target("joystick-knob", tr("Joystick · palanca", "Joystick · stick", "Joystick · alavanca"))
 
     fun storageKey(id: String, profile: TouchProfile): String =
         if (id in independent && profile in setOf(TouchProfile.WORLD, TouchProfile.BATTLE)) "${profile.id}/$id" else id
@@ -20,5 +20,5 @@ object TouchSpriteCatalog {
         }
 
     fun target(id: String): Target =
-        targets.firstOrNull { it.id == baseId(id) } ?: error("Control desconocido.")
+        targets.firstOrNull { it.id == baseId(id) } ?: error(tr("Control desconocido.", "Unknown control.", "Controle desconhecido."))
 }

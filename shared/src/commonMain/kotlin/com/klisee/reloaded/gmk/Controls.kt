@@ -28,35 +28,35 @@ fun buttonName(code: Int): String = when (code) {
     103 -> "R1"
     104 -> "L2"
     105 -> "R2"
-    106 -> "Stick izquierdo"
-    107 -> "Stick derecho"
+    106 -> tr("Stick izquierdo", "Left stick", "Analógico esquerdo")
+    107 -> tr("Stick derecho", "Right stick", "Analógico direito")
     108 -> "Start"
     109 -> "Select"
-    else -> "Botón $code"
+    else -> tr("Botón $code", "Button $code", "Botão $code")
 }
 
 /** Qué hace cada acción en el juego, para que la lista se entienda sin conocer el mando. */
 val ControlAction.hint: String
     get() = when (this) {
-        ControlAction.Z -> "Interactuar, hablar y confirmar"
-        ControlAction.X -> "Cancelar y correr"
-        ControlAction.C -> "Abrir el menú del juego"
-        ControlAction.V -> "Acción secundaria"
-        ControlAction.ENTER -> "Menú de pausa"
-        ControlAction.SPACE -> "Avanzar texto"
-        ControlAction.B -> "Atajo de combate"
-        ControlAction.M -> "Abrir el mapa"
-        ControlAction.O -> "Abrir la mochila"
-        ControlAction.S -> "Usar el objeto registrado"
-        ControlAction.E -> "Escapar de un Pokémon salvaje"
+        ControlAction.Z -> tr("Interactuar, hablar y confirmar", "Interact, talk and confirm", "Interagir, falar e confirmar")
+        ControlAction.X -> tr("Cancelar y correr", "Cancel and run", "Cancelar e correr")
+        ControlAction.C -> tr("Abrir el menú del juego", "Open the game menu", "Abrir o menu do jogo")
+        ControlAction.V -> tr("Acción secundaria", "Secondary action", "Ação secundária")
+        ControlAction.ENTER -> tr("Menú de pausa", "Pause menu", "Menu de pausa")
+        ControlAction.SPACE -> tr("Avanzar texto", "Advance text", "Avançar texto")
+        ControlAction.B -> tr("Atajo de combate", "Battle shortcut", "Atalho de combate")
+        ControlAction.M -> tr("Abrir el mapa", "Open the map", "Abrir o mapa")
+        ControlAction.O -> tr("Abrir la mochila", "Open the bag", "Abrir a mochila")
+        ControlAction.S -> tr("Usar el objeto registrado", "Use the registered item", "Usar o item registrado")
+        ControlAction.E -> tr("Escapar de un Pokémon salvaje", "Flee from a wild Pokémon", "Fugir de um Pokémon selvagem")
     }
 
 /** Etiqueta corta para encabezados de grupo. */
 val ControlAction.group: String
     get() = when (this) {
-        ControlAction.Z, ControlAction.X -> "Juego"
-        ControlAction.C, ControlAction.V, ControlAction.ENTER, ControlAction.SPACE -> "Menús"
-        ControlAction.B, ControlAction.M, ControlAction.O, ControlAction.S, ControlAction.E -> "Atajos"
+        ControlAction.Z, ControlAction.X -> tr("Juego", "Game", "Jogo")
+        ControlAction.C, ControlAction.V, ControlAction.ENTER, ControlAction.SPACE -> tr("Menús", "Menus", "Menus")
+        ControlAction.B, ControlAction.M, ControlAction.O, ControlAction.S, ControlAction.E -> tr("Atajos", "Shortcuts", "Atalhos")
     }
 
 /**

@@ -1,5 +1,7 @@
 package com.klisee.reloaded.gmk.update
 
+import com.klisee.reloaded.gmk.tr
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -106,17 +108,17 @@ fun UpdatesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Actualizaciones") },
+                title = { Text(tr("Actualizaciones", "Updates", "Atualizações")) },
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Atrás", "Back", "Voltar"))
                         }
                     }
                 },
                 actions = {
                     IconButton(enabled = !busy, onClick = { scope.launch { manager.check() } }) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Buscar de nuevo")
+                        Icon(Icons.Filled.Refresh, contentDescription = tr("Buscar de nuevo", "Check again", "Verificar novamente"))
                     }
                 },
             )
@@ -152,10 +154,10 @@ fun UpdatesScreen(
                 onOpenPage = { onOpenUrl(UPDATE_RELEASES_PAGE) },
             )
 
-            SectionCard("Ajustes") {
+            SectionCard(tr("Ajustes", "Settings", "Configurações")) {
                 SettingsRow(
-                    title = "Buscar actualizaciones automáticamente",
-                    subtitle = "Al abrir la app, como mucho una vez por hora",
+                    title = tr("Buscar actualizaciones automáticamente", "Check for updates automatically", "Verificar atualizações automaticamente"),
+                    subtitle = tr("Al abrir la app, como mucho una vez por hora", "When opening the app, at most once per hour", "Ao abrir o app, no máximo uma vez por hora"),
                 ) {
                     Switch(
                         checked = autoCheck,
@@ -168,8 +170,8 @@ fun UpdatesScreen(
                 }
                 Divider()
                 SettingsRow(
-                    title = "Versiones de prueba",
-                    subtitle = "Incluye betas publicadas antes que la estable",
+                    title = tr("Versiones de prueba", "Test versions", "Versões de teste"),
+                    subtitle = tr("Incluye betas publicadas antes que la estable", "Includes betas released before the stable version", "Inclui betas publicadas antes da versão estável"),
                 ) {
                     Switch(
                         checked = channel == UPDATE_CHANNEL_BETA,
@@ -183,7 +185,7 @@ fun UpdatesScreen(
             }
 
             if (shownHistory.isNotEmpty()) {
-                SectionCard("Versiones anteriores") {
+                SectionCard(tr("Versiones anteriores", "Previous versions", "Versões anteriores")) {
                     shownHistory.forEachIndexed { index, release ->
                         if (index > 0) Divider()
                         HistoryRow(
@@ -196,7 +198,7 @@ fun UpdatesScreen(
             }
 
             TextButton(onClick = { onOpenUrl(UPDATE_RELEASES_PAGE) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Ver todas las versiones en GitHub")
+                Text(tr("Ver todas las versiones en GitHub", "See all versions on GitHub", "Ver todas as versões no GitHub"))
             }
         }
     }
@@ -222,7 +224,7 @@ private fun VersionTiles(version: String, lastCheckAt: Long, platform: UpdatePla
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                Text("Versión instalada", style = MaterialTheme.typography.bodyLarge)
+                Text(tr("Versión instalada", "Installed version", "Versão instalada"), style = MaterialTheme.typography.bodyLarge)
                 Text(
                     version,
                     style = MaterialTheme.typography.titleLarge.copy(
@@ -234,13 +236,13 @@ private fun VersionTiles(version: String, lastCheckAt: Long, platform: UpdatePla
         }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             Tile(
-                label = "Última comprobación",
-                value = if (lastCheckAt <= 0L) "Nunca" else formatShortDate(lastCheckAt),
+                label = tr("Última comprobación", "Last check", "Última verificação"),
+                value = if (lastCheckAt <= 0L) tr("Nunca", "Never", "Nunca") else formatShortDate(lastCheckAt),
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 4.dp),
             )
             Tile(
-                label = "Paquete",
+                label = tr("Paquete", "Package", "Pacote"),
                 value = platform.packageLabel(),
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 4.dp, bottomEnd = 24.dp),
@@ -293,8 +295,8 @@ private fun StatusCard(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                         Column {
-                            Text("Buscando actualizaciones…", style = MaterialTheme.typography.titleMedium)
-                            Text("Consultando las versiones publicadas", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                            Text(tr("Buscando actualizaciones…", "Checking for updates…", "Verificando atualizações…"), style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Consultando las versiones publicadas", "Querying published versions", "Consultando as versões publicadas"), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -303,8 +305,8 @@ private fun StatusCard(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(Icons.Filled.CheckCircle, null, tint = scheme.primary, modifier = Modifier.size(26.dp))
                         Column {
-                            Text("Tienes la última versión", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("No hay nada nuevo por ahora", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                            Text(tr("Tienes la última versión", "You have the latest version", "Você tem a versão mais recente"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(tr("No hay nada nuevo por ahora", "Nothing new for now", "Nada de novo por enquanto"), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -313,9 +315,9 @@ private fun StatusCard(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(Icons.Filled.NewReleases, null, tint = scheme.primary, modifier = Modifier.size(26.dp))
                         Column {
-                            Text("Versión ${state.release.version} disponible", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(tr("Versión ${state.release.version} disponible", "Version ${state.release.version} available", "Versão ${state.release.version} disponível"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(
-                                notesPlainPreview(state.release.body.orEmpty()).ifBlank { "Pulsa para ver los cambios." },
+                                notesPlainPreview(state.release.body.orEmpty()).ifBlank { tr("Pulsa para ver los cambios.", "Tap to see the changes.", "Toque para ver as mudanças.") },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.onSurfaceVariant,
                                 maxLines = 2,
@@ -325,12 +327,12 @@ private fun StatusCard(
                     Button(onClick = onDownload, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                         Icon(Icons.Filled.CloudDownload, null, Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Descargar ${releaseSizeLabel(state.release, platform)}".trim())
+                        Text(tr("Descargar ${releaseSizeLabel(state.release, platform)}", "Download ${releaseSizeLabel(state.release, platform)}", "Baixar ${releaseSizeLabel(state.release, platform)}").trim())
                     }
                 }
 
                 is UpdateState.Downloading -> {
-                    Text("Descargando ${state.release.version}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Descargando ${state.release.version}", "Downloading ${state.release.version}", "Baixando ${state.release.version}"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     WavyProgress(progress ?: state.percent)
                     Text(
                         "${progress ?: state.percent}%",
@@ -344,19 +346,19 @@ private fun StatusCard(
                         Icon(Icons.Filled.SystemUpdate, null, tint = scheme.primary, modifier = Modifier.size(26.dp))
                         Column {
                             Text(
-                                if (state.installing) "Abriendo el instalador…" else "Listo para instalar",
+                                if (state.installing) tr("Abriendo el instalador…", "Opening the installer…", "Abrindo o instalador…") else tr("Listo para instalar", "Ready to install", "Pronto para instalar"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                "El archivo se verificó con su SHA-256",
+                                tr("El archivo se verificó con su SHA-256", "The file was verified with its SHA-256", "O arquivo foi verificado com seu SHA-256"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.onSurfaceVariant,
                             )
                         }
                     }
                     Button(onClick = onInstall, enabled = !state.installing, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                        Text("Instalar ${state.release.version}")
+                        Text(tr("Instalar ${state.release.version}", "Install ${state.release.version}", "Instalar ${state.release.version}"))
                     }
                 }
 
@@ -364,22 +366,22 @@ private fun StatusCard(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(Icons.Filled.ErrorOutline, null, tint = scheme.error, modifier = Modifier.size(26.dp))
                         Column {
-                            Text("No se pudo actualizar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = scheme.error)
+                            Text(tr("No se pudo actualizar", "Could not update", "Não foi possível atualizar"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = scheme.error)
                             Text(state.reason.message(), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onRetry, shape = RoundedCornerShape(16.dp)) { Text("Reintentar") }
-                        TextButton(onClick = onOpenPage) { Text("Abrir en GitHub") }
+                        Button(onClick = onRetry, shape = RoundedCornerShape(16.dp)) { Text(tr("Reintentar", "Retry", "Tentar novamente")) }
+                        TextButton(onClick = onOpenPage) { Text(tr("Abrir en GitHub", "Open on GitHub", "Abrir no GitHub")) }
                     }
                 }
 
                 is UpdateState.Idle -> {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(Icons.Filled.Refresh, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(26.dp))
-                        Text("Sin comprobar todavía", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("Sin comprobar todavía", "Not checked yet", "Ainda não verificado"), style = MaterialTheme.typography.titleMedium)
                     }
-                    Button(onClick = onRetry, shape = RoundedCornerShape(16.dp)) { Text("Buscar actualizaciones") }
+                    Button(onClick = onRetry, shape = RoundedCornerShape(16.dp)) { Text(tr("Buscar actualizaciones", "Check for updates", "Verificar atualizações")) }
                 }
             }
         }
@@ -514,7 +516,7 @@ private fun HistoryRow(release: GitHubRelease, current: Boolean, onClick: () -> 
                 }
             }
             Text(
-                notesPlainPreview(release.body.orEmpty(), 90).ifBlank { "Sin notas" },
+                notesPlainPreview(release.body.orEmpty(), 90).ifBlank { tr("Sin notas", "No notes", "Sem notas") },
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
@@ -532,7 +534,7 @@ private fun ReleaseDialog(release: GitHubRelease, onDismiss: () -> Unit, onOpenU
     val blocks = remember(release.version) { parseReleaseNotes(release.body.orEmpty()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Novedades de ${release.version}") },
+        title = { Text(tr("Novedades de ${release.version}", "What's new in ${release.version}", "Novidades da ${release.version}")) },
         text = {
             Column(
                 Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
@@ -542,16 +544,16 @@ private fun ReleaseDialog(release: GitHubRelease, onDismiss: () -> Unit, onOpenU
                     Text(it.take(10), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (blocks.isEmpty()) {
-                    Text("Esta versión no trae notas.", style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Esta versión no trae notas.", "This version has no notes.", "Esta versão não tem notas."), style = MaterialTheme.typography.bodyMedium)
                 } else {
                     blocks.forEach { block -> NoteBlockView(block, onOpenUrl) }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Cerrar", "Close", "Fechar")) } },
         dismissButton = {
             TextButton(onClick = { onOpenUrl(release.htmlUrl.ifBlank { UPDATE_RELEASES_PAGE }) }) {
-                Text("Ver en GitHub")
+                Text(tr("Ver en GitHub", "View on GitHub", "Ver no GitHub"))
             }
         },
     )

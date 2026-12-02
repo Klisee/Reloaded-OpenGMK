@@ -1,5 +1,7 @@
 package com.klisee.reloaded.gmk.update
 
+import com.klisee.reloaded.gmk.tr
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,10 +57,10 @@ fun UpdateAvailableDialog(
         title = {
             Text(
                 when {
-                    downloading -> "Descargando actualización"
-                    ready != null -> "Lista para instalar"
-                    failed != null -> "No se pudo actualizar"
-                    else -> "Actualización disponible"
+                    downloading -> tr("Descargando actualización", "Downloading update", "Baixando atualização")
+                    ready != null -> tr("Lista para instalar", "Ready to install", "Pronta para instalar")
+                    failed != null -> tr("No se pudo actualizar", "Update failed", "Não foi possível atualizar")
+                    else -> tr("Actualización disponible", "Update available", "Atualização disponível")
                 },
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.headlineSmall,
@@ -80,7 +82,7 @@ fun UpdateAvailableDialog(
                     Spacer(Modifier.height(2.dp))
                 }
                 Text(
-                    "Versión ${release.version}",
+                    tr("Versión ${release.version}", "Version ${release.version}", "Versão ${release.version}"),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold,
@@ -89,7 +91,7 @@ fun UpdateAvailableDialog(
 
                 when {
                     downloading -> {
-                        Text("Descargando el paquete verificado con su SHA-256.", style = MaterialTheme.typography.bodySmall)
+                        Text(tr("Descargando el paquete verificado con su SHA-256.", "Downloading the package, verified with its SHA-256.", "Baixando o pacote verificado com o SHA-256."), style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(4.dp))
                         val percent = progress ?: (state as UpdateState.Downloading).percent
                         LinearProgressIndicator(
@@ -106,8 +108,8 @@ fun UpdateAvailableDialog(
 
                     ready != null -> {
                         Text(
-                            if (ready.installing) "Abriendo el instalador del sistema…"
-                            else "El paquete se descargó y se verificó correctamente.",
+                            if (ready.installing) tr("Abriendo el instalador del sistema…", "Opening the system installer…", "Abrindo o instalador do sistema…")
+                            else tr("El paquete se descargó y se verificó correctamente.", "The package was downloaded and verified successfully.", "O pacote foi baixado e verificado com sucesso."),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -128,7 +130,7 @@ fun UpdateAvailableDialog(
                             )
                         }
                         Text(
-                            "Se descargará el paquete y se abrirá el instalador; el sistema pedirá confirmar.",
+                            tr("Se descargará el paquete y se abrirá el instalador; el sistema pedirá confirmar.", "The package will be downloaded and the installer will open; the system will ask you to confirm.", "O pacote será baixado e o instalador será aberto; o sistema pedirá confirmação."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth(),
@@ -140,25 +142,25 @@ fun UpdateAvailableDialog(
         confirmButton = {
             when {
                 downloading -> OutlinedButton(onClick = onDismiss, shape = RoundedCornerShape(16.dp)) {
-                    Text("Ocultar")
+                    Text(tr("Ocultar", "Hide", "Ocultar"))
                 }
                 ready != null -> Button(onClick = onInstall, shape = RoundedCornerShape(16.dp)) {
-                    Text("Instalar", fontWeight = FontWeight.Bold)
+                    Text(tr("Instalar", "Install", "Instalar"), fontWeight = FontWeight.Bold)
                 }
                 failed != null -> Button(
                     onClick = { onOpenUrl(UPDATE_RELEASES_PAGE) },
                     shape = RoundedCornerShape(16.dp),
                 ) {
-                    Text("Ver en GitHub")
+                    Text(tr("Ver en GitHub", "View on GitHub", "Ver no GitHub"))
                 }
                 else -> Button(onClick = onInstall, shape = RoundedCornerShape(16.dp)) {
-                    Text("Instalar", fontWeight = FontWeight.Bold)
+                    Text(tr("Instalar", "Install", "Instalar"), fontWeight = FontWeight.Bold)
                 }
             }
         },
         dismissButton = {
             if (!downloading && ready == null) {
-                TextButton(onClick = onDismiss) { Text("Después") }
+                TextButton(onClick = onDismiss) { Text(tr("Después", "Later", "Depois")) }
             }
         },
     )

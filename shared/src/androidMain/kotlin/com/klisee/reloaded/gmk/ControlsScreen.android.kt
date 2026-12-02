@@ -116,28 +116,28 @@ actual fun ControlsScreen(settings: SettingsStore, pads: List<String>, onBack: (
     capturing?.let { action ->
         AlertDialog(
             onDismissRequest = { capturing = null },
-            title = { Text("Asignar ${action.key}") },
+            title = { Text(tr("Asignar ${action.key}", "Assign ${action.key}", "Atribuir ${action.key}")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Pulsa el botón del mando que quieras para «${action.hint}».",
+                        tr("Pulsa el botón del mando que quieras para «${action.hint}».", "Press the controller button you want for “${action.hint}”.", "Pressione o botão do controle que você quiser para «${action.hint}»."),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        "También puedes tocar cualquier botón del mando y luego elegir la acción desde la lista.",
+                        tr("También puedes tocar cualquier botón del mando y luego elegir la acción desde la lista.", "You can also tap any controller button and then choose the action from the list.", "Você também pode tocar em qualquer botão do controle e depois escolher a ação na lista."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { capturing = null }) { Text("Cancelar") } },
+            confirmButton = { TextButton(onClick = { capturing = null }) { Text(tr("Cancelar", "Cancel", "Cancelar")) } },
         )
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Controles") },
+                title = { Text(tr("Controles", "Controls", "Controles")) },
                 navigationIcon = { ReloadedBackButton(onBack) },
             )
         },
@@ -149,12 +149,12 @@ actual fun ControlsScreen(settings: SettingsStore, pads: List<String>, onBack: (
         ) {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Pulsa un botón del mando",
+                    tr("Pulsa un botón del mando", "Press a controller button", "Pressione um botão do controle"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    "Después toca la acción a la que quieres asignarlo. Si el mando no aparece, conéctalo y espera un momento.",
+                    tr("Después toca la acción a la que quieres asignarlo. Si el mando no aparece, conéctalo y espera un momento.", "Then tap the action you want to assign it to. If the controller doesn't appear, connect it and wait a moment.", "Depois toque na ação à qual quer atribuí-lo. Se o controle não aparecer, conecte-o e aguarde um momento."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -185,14 +185,14 @@ actual fun ControlsScreen(settings: SettingsStore, pads: List<String>, onBack: (
                         Spacer(Modifier.width(14.dp))
                         Column {
                             Text(
-                                lastCode?.let { buttonName(it) } ?: "Esperando…",
+                                lastCode?.let { buttonName(it) } ?: tr("Esperando…", "Waiting…", "Aguardando…"),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
                                 when {
-                                    lastCode == null -> "El último botón pulsado aparecerá aquí"
-                                    else -> actionFor(bindings, lastCode!!)?.let { "Asignado a ${it.key}" } ?: "Sin asignar"
+                                    lastCode == null -> tr("El último botón pulsado aparecerá aquí", "The last button pressed will appear here", "O último botão pressionado aparecerá aqui")
+                                    else -> actionFor(bindings, lastCode!!)?.let { tr("Asignado a ${it.key}", "Assigned to ${it.key}", "Atribuído a ${it.key}") } ?: tr("Sin asignar", "Unassigned", "Não atribuído")
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -202,7 +202,7 @@ actual fun ControlsScreen(settings: SettingsStore, pads: List<String>, onBack: (
                 }
                 if (currentPads.isEmpty()) {
                     Text(
-                        "No hay mando conectado. Puedes usar el teclado si tu mando lo simula.",
+                        tr("No hay mando conectado. Puedes usar el teclado si tu mando lo simula.", "No controller connected. You can use the keyboard if your controller emulates it.", "Nenhum controle conectado. Você pode usar o teclado se o seu controle o simular."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -215,7 +215,7 @@ actual fun ControlsScreen(settings: SettingsStore, pads: List<String>, onBack: (
                 }
             }
 
-            ControlsSection("Botones") {
+            ControlsSection(tr("Botones", "Buttons", "Botões")) {
                 ControlAction.entries.groupBy { it.group }.forEach { (group, actions) ->
                     Text(
                         group,
@@ -234,15 +234,15 @@ actual fun ControlsScreen(settings: SettingsStore, pads: List<String>, onBack: (
                 }
             }
 
-            ControlsSection("Movimiento") {
+            ControlsSection(tr("Movimiento", "Movement", "Movimento")) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Mover con el stick", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("Mover con el stick", "Move with the stick", "Mover com o direcional analógico"), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "El stick izquierdo mueve al personaje",
+                            tr("El stick izquierdo mueve al personaje", "The left stick moves the character", "O direcional analógico esquerdo move o personagem"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -259,10 +259,10 @@ actual fun ControlsScreen(settings: SettingsStore, pads: List<String>, onBack: (
                 ) {
                     Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Restaurar los valores por defecto")
+                    Text(tr("Restaurar los valores por defecto", "Restore default values", "Restaurar os valores padrão"))
                 }
                 Text(
-                    "Los cambios se aplican la próxima vez que abras el juego.",
+                    tr("Los cambios se aplican la próxima vez que abras el juego.", "Changes apply the next time you open the game.", "As alterações são aplicadas na próxima vez que você abrir o jogo."),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -292,7 +292,7 @@ private fun ControlRow(action: ControlAction, code: Int, onClick: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                "Tecla ${action.key}",
+                tr("Tecla ${action.key}", "Key ${action.key}", "Tecla ${action.key}"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -1,15 +1,18 @@
 package com.klisee.reloaded.gmk
 
 /** These profiles mirror touch_controls::current_context; the editor never selects the live mode. */
-enum class TouchProfile(val id: String, val title: String, val description: String) {
-    WORLD("world", "Exploración", "Controles para caminar por el mundo."),
-    BATTLE("battle", "Combate", "Perfil compartido por Pokémon salvajes y entrenadores."),
-    DIALOG("dialog", "Diálogos", "Controles de los diálogos; por defecto, el botón para avanzar."),
-    CHARACTER("character", "Personaje", "Selección de personaje. Las flechas originales siguen al personaje; al editarlas, quedan en la posición elegida."),
-    CHOICE("choice", "Opciones", "Joystick y Z/X para responder las listas de opciones."),
-    SAFARI("safari", "Safari", "Controles de captura en la Zona Safari."),
-    MENU_NAV("menu_nav", "Navegación", "Mochila y listas: joystick, X, Z y gestos táctiles."),
-    MENU("menu", "Menús y caja", "Caja/PC: Z para el menú, X para salir, S para ver y O para soltar."),
+enum class TouchProfile(val id: String, private val titleOf: () -> String, private val descriptionOf: () -> String) {
+    WORLD("world", { tr("Exploración", "Exploration", "Exploração") }, { tr("Controles para caminar por el mundo.", "Controls for walking around the world.", "Controles para andar pelo mundo.") }),
+    BATTLE("battle", { tr("Combate", "Battle", "Batalha") }, { tr("Perfil compartido por Pokémon salvajes y entrenadores.", "Profile shared by wild Pokémon and trainers.", "Perfil compartilhado por Pokémon selvagens e treinadores.") }),
+    DIALOG("dialog", { tr("Diálogos", "Dialogs", "Diálogos") }, { tr("Controles de los diálogos; por defecto, el botón para avanzar.", "Dialog controls; by default, the advance button.", "Controles dos diálogos; por padrão, o botão para avançar.") }),
+    CHARACTER("character", { tr("Personaje", "Character", "Personagem") }, { tr("Selección de personaje. Las flechas originales siguen al personaje; al editarlas, quedan en la posición elegida.", "Character selection. The original arrows follow the character; when edited, they stay at the chosen position.", "Seleção de personagem. As setas originais seguem o personagem; ao editá-las, ficam na posição escolhida.") }),
+    CHOICE("choice", { tr("Opciones", "Options", "Opções") }, { tr("Joystick y Z/X para responder las listas de opciones.", "Joystick and Z/X to answer option lists.", "Joystick e Z/X para responder às listas de opções.") }),
+    SAFARI("safari", { "Safari" }, { tr("Controles de captura en la Zona Safari.", "Capture controls in the Safari Zone.", "Controles de captura na Zona Safari.") }),
+    MENU_NAV("menu_nav", { tr("Navegación", "Navigation", "Navegação") }, { tr("Mochila y listas: joystick, X, Z y gestos táctiles.", "Backpack and lists: joystick, X, Z and touch gestures.", "Mochila e listas: joystick, X, Z e gestos de toque.") }),
+    MENU("menu", { tr("Menús y caja", "Menus and box", "Menus e caixa") }, { tr("Caja/PC: Z para el menú, X para salir, S para ver y O para soltar.", "Box/PC: Z for the menu, X to exit, S to view and O to release.", "Caixa/PC: Z para o menu, X para sair, S para ver e O para soltar.") }),;
+
+    val title: String get() = titleOf()
+    val description: String get() = descriptionOf()
 }
 
 data class TouchControlSpec(
@@ -18,15 +21,15 @@ data class TouchControlSpec(
 ) {
     val title: String get() = when (id) {
         "joystick" -> "Joystick"
-        "pkmn" -> "SEL · equipo en Combate"
-        "sel_world" -> "SEL · movimientos en Exploración"
-        "dialogo" -> "Avanzar diálogo (OK)"
-        "shift" -> "Mayús (Shift)"
+        "pkmn" -> tr("SEL · equipo en Combate", "SEL · team in Battle", "SEL · equipe na Batalha")
+        "sel_world" -> tr("SEL · movimientos en Exploración", "SEL · moves in Exploration", "SEL · movimentos na Exploração")
+        "dialogo" -> tr("Avanzar diálogo (OK)", "Advance dialog (OK)", "Avançar diálogo (OK)")
+        "shift" -> tr("Mayús (Shift)", "Shift", "Shift")
         "alt" -> "Alt / AltGr"
         "ctrl" -> "Ctrl"
-        "f3" -> "F3 (trucos)"
-        "tab" -> "Tab (panel de depuración)"
-        "h" -> "H (hora)"
+        "f3" -> tr("F3 (trucos)", "F3 (cheats)", "F3 (truques)")
+        "tab" -> tr("Tab (panel de depuración)", "Tab (debug panel)", "Tab (painel de depuração)")
+        "h" -> tr("H (hora)", "H (time)", "H (hora)")
         "k" -> "K (mega)"
         else -> label
     }
