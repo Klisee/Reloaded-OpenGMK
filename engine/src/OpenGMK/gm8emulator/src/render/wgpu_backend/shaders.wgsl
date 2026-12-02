@@ -119,11 +119,12 @@ fn vs_main(input: VertexIn) -> VertexOut {
     }
 
     // Se aplica después de la luz para que las posiciones de las luces sigan en coordenadas del
-    // juego. `interp` guarda cuánto se movió el vértice desde el frame anterior (actual -
-    // anterior) y se resta: con `interp_amount` en 1 el vértice cae donde estaba en el paso
-    // anterior, y en 0 se queda en el actual. `set_draw_offset` del backend wgpu debe guardar el
-    // desplazamiento en ese sentido (el backend GL usa el opuesto y suma).
-    let interpolated = world_pos.xy - input.interp * uniforms.interp_amount;
+    // juego. `interp` guarda hacia dónde hay que mover el vértice para volver a donde estaba en
+    // el paso anterior (anterior - actual, que es lo que le pasa `set_draw_offset`) y se suma: con
+    // `interp_amount` en 1 el vértice cae donde estaba en el paso anterior, y en 0 se queda en el
+    // actual. Es el mismo sentido que usa el backend GL. Restarlo hacía que los sprites se
+    // adelantaran en vez de retroceder, y al llegar el paso siguiente daban un tirón atrás.
+    let interpolated = world_pos.xy + input.interp * uniforms.interp_amount;
     let clip = uniforms.projection * vec4<f32>(interpolated, world_pos.z, world_pos.w);
 
     // GL: z en [-1, 1]. Vulkan/wgpu: z en [0, 1]. (z + w) * 0.5 lleva el clip space de GL al de

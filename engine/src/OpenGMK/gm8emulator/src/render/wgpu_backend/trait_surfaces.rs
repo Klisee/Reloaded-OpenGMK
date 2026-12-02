@@ -348,8 +348,9 @@ pub(crate) fn draw_stored(r: &mut RendererImpl, target_x: i32, target_y: i32, wi
 }
 
 pub(crate) fn stored_size(r: &RendererImpl) -> (u32, u32) {
-    let _ = r;
-    STORED.with(|cell| cell.borrow().as_ref().map(|s| (s.width, s.height)).unwrap_or((0, 0)))
+    // Sin un fotograma guardado vale el framebuffer actual, igual que en OpenGL. Devolver (0, 0)
+    // dejaba sin pintar todo lo que se dibuja a ese tamaño, como la ventana de `show_info` (Ayuda).
+    STORED.with(|cell| cell.borrow().as_ref().map(|s| (s.width, s.height)).unwrap_or(r.fb_size))
 }
 
 pub(crate) fn dump_sprite_part(r: &RendererImpl, texture: AtlasRef, part_x: i32, part_y: i32, part_w: i32, part_h: i32) -> Box<[u8]> {
