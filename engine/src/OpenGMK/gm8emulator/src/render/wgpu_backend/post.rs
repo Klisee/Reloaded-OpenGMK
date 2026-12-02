@@ -12,7 +12,7 @@ use crate::render::{CrtSettings, GbSettings};
 
 /// Ajustes del post-proceso tal como los consume el shader.
 ///
-/// Todo va en vec4<f32> para no depender del relleno de std140: cinco vectores son 80 bytes
+/// Todo va en vec4<f32> para no depender del relleno de std140: siete vectores son 112 bytes
 /// exactos en todas las plataformas.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -27,6 +27,10 @@ pub struct PostUniform {
     pub gb_a: [f32; 4],
     /// inversion de Game Boy, ancho y alto del destino, reservado
     pub misc: [f32; 4],
+    /// filtro de escalado, rejilla, grises, sepia
+    pub fx: [f32; 4],
+    /// color GBA, reservado
+    pub fx2: [f32; 4],
 }
 
 impl PostUniform {
@@ -38,6 +42,8 @@ impl PostUniform {
         crt_c: [1.0, 1.0, 0.0, 0.0],
         gb_a: [0.0, 0.25, 0.90, 1.02],
         misc: [0.0; 4],
+        fx: [0.0; 4],
+        fx2: [0.0; 4],
     };
 
     /// Construye los ajustes a partir de lo que dejo el mod activo.
@@ -52,6 +58,8 @@ impl PostUniform {
             crt_c: [crt.brightness, crt.saturation, crt.glow, crt.corner],
             gb_a: [gb.strength, gb.dither, gb.contrast, gb.brightness],
             misc: [if invert { 1.0 } else { 0.0 }, width, height, 0.0],
+            fx: [crt.filter, crt.grid, crt.gray, crt.sepia],
+            fx2: [crt.gba, 0.0, 0.0, 0.0],
         }
     }
 
@@ -61,6 +69,8 @@ impl PostUniform {
             && self.crt_b == [0.0; 4]
             && self.crt_c == [1.0, 1.0, 0.0, 0.0]
             && self.gb_a[0] == 0.0
+            && self.fx == [0.0; 4]
+            && self.fx2 == [0.0; 4]
     }
 }
 
@@ -77,6 +87,8 @@ struct Post {
     crt_c: vec4<f32>,
     gb_a: vec4<f32>,
     misc: vec4<f32>,
+    fx: vec4<f32>,
+    fx2: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> blit: Blit;
@@ -142,11 +154,65 @@ fn gb_palette(level: f32) -> vec3<f32> {
     return vec3<f32>(0.90, 0.88, 0.74);
 }
 
-fn sample_rgb(uv: vec2<f32>, offset: vec2<f32>) -> vec3<f32> {
+fn fetch_px(p: vec2<i32>, size: vec2<i32>) -> vec3<f32> {
+    return textureLoad(source, clamp(p, vec2<i32>(0, 0), size - vec2<i32>(1, 1)), 0).rgb;
+}
+
+fn bilinear_at(texel_pos: vec2<f32>, size: vec2<i32>) -> vec3<f32> {
+    let t = texel_pos - vec2<f32>(0.5, 0.5);
+    let i = vec2<i32>(floor(t));
+    let f = fract(t);
+    let a = mix(fetch_px(i, size), fetch_px(i + vec2<i32>(1, 0), size), f.x);
+    let b = mix(fetch_px(i + vec2<i32>(0, 1), size), fetch_px(i + vec2<i32>(1, 1), size), f.x);
+    return mix(a, b, f.y);
+}
+
+// Lee la escena aplicando el filtro de escalado. px son los pixeles del juego que caben en un
+// pixel de la ventana (el derivado de la posicion en texels): de ahi sale cuanto se amplia.
+fn sample_src(uv: vec2<f32>, px: vec2<f32>) -> vec3<f32> {
+    let mode = i32(post.fx.x + 0.5);
+    if (mode == 0) {
+        return textureSampleLevel(source, source_sampler, uv, 0.0).rgb;
+    }
+    let size = vec2<i32>(textureDimensions(source));
+    let texel_pos = uv * vec2<f32>(size);
+    if (mode == 1) {
+        return bilinear_at(texel_pos, size);
+    }
+    if (mode == 2) {
+        // Bilineal nitido: el centro de cada pixel se queda plano y solo el borde se mezcla.
+        let up = max(vec2<f32>(1.0, 1.0) / max(px, vec2<f32>(0.0001, 0.0001)), vec2<f32>(1.0, 1.0));
+        let region = vec2<f32>(0.5, 0.5) - vec2<f32>(0.5, 0.5) / up;
+        let centre = fract(texel_pos) - vec2<f32>(0.5, 0.5);
+        let snapped = (centre - clamp(centre, -region, region)) * up + vec2<f32>(0.5, 0.5);
+        return bilinear_at(floor(texel_pos) + snapped, size);
+    }
+    // Scale2x (EPX): cada pixel se parte en cuatro y un cuarto toma el color del vecino vertical
+    // si este coincide con el vecino horizontal de su lado y ninguno coincide con el opuesto.
+    let p = vec2<i32>(floor(texel_pos));
+    let sub = fract(texel_pos);
+    var dir = vec2<i32>(1, 1);
+    if (sub.x < 0.5) { dir.x = -1; }
+    if (sub.y < 0.5) { dir.y = -1; }
+    let centre_px = fetch_px(p, size);
+    let h = fetch_px(p + vec2<i32>(dir.x, 0), size);
+    let v = fetch_px(p + vec2<i32>(0, dir.y), size);
+    let h_opposite = fetch_px(p - vec2<i32>(dir.x, 0), size);
+    let v_opposite = fetch_px(p - vec2<i32>(0, dir.y), size);
+    if (all(h == v) && !all(h == v_opposite) && !all(v == h_opposite)) {
+        return v;
+    }
+    return centre_px;
+}
+
+fn sample_rgb(uv: vec2<f32>, offset: vec2<f32>, px: vec2<f32>, aberration: f32) -> vec3<f32> {
+    if (aberration == 0.0) {
+        return sample_src(uv, px);
+    }
     return vec3<f32>(
-        textureSample(source, source_sampler, uv + offset).r,
-        textureSample(source, source_sampler, uv).g,
-        textureSample(source, source_sampler, uv - offset).b
+        sample_src(uv + offset, px).r,
+        sample_src(uv, px).g,
+        sample_src(uv - offset, px).b
     );
 }
 
@@ -170,6 +236,8 @@ fn fs(input: VsOut) -> @location(0) vec4<f32> {
     let gb_brightness = post.gb_a.w;
 
     let uv = input.uv;
+    // Se calcula antes de cualquier salida anticipada: las derivadas piden flujo uniforme.
+    let px = fwidth(uv * vec2<f32>(textureDimensions(source)));
     let centred = uv * 2.0 - 1.0;
     let curved = centred * (1.0 + curvature * dot(centred, centred)) * 0.5 + 0.5;
 
@@ -183,14 +251,14 @@ fn fs(input: VsOut) -> @location(0) vec4<f32> {
     let scene_size = vec2<f32>(textureDimensions(source));
     let texel = 1.0 / scene_size;
     let shift = (curved - vec2<f32>(0.5, 0.5)) * aberration;
-    var colour = sample_rgb(curved, shift);
+    var colour = sample_rgb(curved, shift, px, aberration);
 
     if (blur > 0.0) {
         let step_size = texel * blur;
-        var soft = textureSample(source, source_sampler, curved + vec2<f32>(step_size.x, 0.0)).rgb;
-        soft += textureSample(source, source_sampler, curved - vec2<f32>(step_size.x, 0.0)).rgb;
-        soft += textureSample(source, source_sampler, curved + vec2<f32>(0.0, step_size.y)).rgb;
-        soft += textureSample(source, source_sampler, curved - vec2<f32>(0.0, step_size.y)).rgb;
+        var soft = sample_src(curved + vec2<f32>(step_size.x, 0.0), px);
+        soft += sample_src(curved - vec2<f32>(step_size.x, 0.0), px);
+        soft += sample_src(curved + vec2<f32>(0.0, step_size.y), px);
+        soft += sample_src(curved - vec2<f32>(0.0, step_size.y), px);
         colour = mix(colour, soft * 0.25, clamp(blur, 0.0, 1.0) * 0.35);
     }
 
@@ -216,14 +284,46 @@ fn fs(input: VsOut) -> @location(0) vec4<f32> {
     colour = mix(vec3<f32>(luminance, luminance, luminance), colour, saturation);
     colour *= brightness;
 
-    let bloom_step = texel * 1.5;
-    var bloom = textureSample(source, source_sampler, curved + vec2<f32>(bloom_step.x, 0.0)).rgb;
-    bloom += textureSample(source, source_sampler, curved - vec2<f32>(bloom_step.x, 0.0)).rgb;
-    bloom += textureSample(source, source_sampler, curved + vec2<f32>(0.0, bloom_step.y)).rgb;
-    bloom += textureSample(source, source_sampler, curved - vec2<f32>(0.0, bloom_step.y)).rgb;
-    bloom *= 0.25;
-    bloom = max(bloom - vec3<f32>(0.45, 0.45, 0.45), vec3<f32>(0.0, 0.0, 0.0)) * 1.7;
-    colour += bloom * glow;
+    if (glow > 0.0) {
+        let bloom_step = texel * 1.5;
+        var bloom = sample_src(curved + vec2<f32>(bloom_step.x, 0.0), px);
+        bloom += sample_src(curved - vec2<f32>(bloom_step.x, 0.0), px);
+        bloom += sample_src(curved + vec2<f32>(0.0, bloom_step.y), px);
+        bloom += sample_src(curved - vec2<f32>(0.0, bloom_step.y), px);
+        bloom *= 0.25;
+        bloom = max(bloom - vec3<f32>(0.45, 0.45, 0.45), vec3<f32>(0.0, 0.0, 0.0)) * 1.7;
+        colour += bloom * glow;
+    }
+
+    // Rejilla LCD: oscurece el borde de cada pixel del juego.
+    if (post.fx.y > 0.0) {
+        let f = fract(curved * scene_size);
+        let d = min(f, vec2<f32>(1.0, 1.0) - f);
+        let line = 1.0 - smoothstep(0.0, 0.22, min(d.x, d.y));
+        colour *= 1.0 - clamp(post.fx.y, 0.0, 1.0) * line;
+    }
+
+    let grey = dot(colour, vec3<f32>(0.299, 0.587, 0.114));
+    colour = mix(colour, vec3<f32>(grey, grey, grey), clamp(post.fx.z, 0.0, 1.0));
+    if (post.fx.w > 0.0) {
+        let tinted = vec3<f32>(
+            dot(colour, vec3<f32>(0.393, 0.769, 0.189)),
+            dot(colour, vec3<f32>(0.349, 0.686, 0.168)),
+            dot(colour, vec3<f32>(0.272, 0.534, 0.131))
+        );
+        colour = mix(colour, min(tinted, vec3<f32>(1.0, 1.0, 1.0)), clamp(post.fx.w, 0.0, 1.0));
+    }
+    if (post.fx2.x > 0.0) {
+        // Pantalla de la GBA: gamma alto, canales algo mezclados y menos brillo.
+        let lcd = pow(max(colour, vec3<f32>(0.0, 0.0, 0.0)), vec3<f32>(3.2, 3.2, 3.2));
+        var corrected = vec3<f32>(
+            0.84 * lcd.r + 0.14 * lcd.g + 0.02 * lcd.b,
+            0.10 * lcd.r + 0.76 * lcd.g + 0.14 * lcd.b,
+            0.04 * lcd.r + 0.16 * lcd.g + 0.80 * lcd.b
+        );
+        corrected = pow(max(corrected, vec3<f32>(0.0, 0.0, 0.0)), vec3<f32>(1.0 / 2.2, 1.0 / 2.2, 1.0 / 2.2)) * 1.18;
+        colour = mix(colour, corrected, clamp(post.fx2.x, 0.0, 1.0));
+    }
 
     let grain = noise_at(input.pos.xy + vec2<f32>(post.misc.y, post.misc.z));
     colour += (grain - 0.5) * noise;

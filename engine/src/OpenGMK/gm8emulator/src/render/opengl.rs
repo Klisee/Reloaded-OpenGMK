@@ -508,6 +508,8 @@ struct CrtEffect {
     loc_gb_contrast: GLint,
     loc_gb_brightness: GLint,
     loc_gb_invert: GLint,
+    loc_fx: GLint,
+    loc_gba: GLint,
 }
 
 impl CrtEffect {
@@ -603,6 +605,8 @@ impl CrtEffect {
             loc_gb_contrast: loc(b"gb_contrast\0"),
             loc_gb_brightness: loc(b"gb_brightness\0"),
             loc_gb_invert: loc(b"gb_invert\0"),
+            loc_fx: loc(b"fx\0"),
+            loc_gba: loc(b"gba\0"),
         })
     }
 }
@@ -4306,6 +4310,8 @@ impl RendererTrait for RendererImpl {
                     self.gl.Uniform1f(crt.loc_gb_contrast, gb.contrast);
                     self.gl.Uniform1f(crt.loc_gb_brightness, gb.brightness);
                     self.gl.Uniform1f(crt.loc_gb_invert, if self.gb_inverted { 1.0 } else { 0.0 });
+                    self.gl.Uniform4f(crt.loc_fx, settings.filter, settings.grid, settings.gray, settings.sepia);
+                    self.gl.Uniform1f(crt.loc_gba, settings.gba);
                     self.gl.BindVertexArray(crt.vao);
                     self.gl.DrawArrays(gl::TRIANGLES, 0, 6);
                     self.gl.BindVertexArray(self.vao);

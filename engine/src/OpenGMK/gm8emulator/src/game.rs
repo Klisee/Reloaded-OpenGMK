@@ -198,6 +198,8 @@ pub struct Game {
     pub model_matrix_stack: Vec<[f32; 16]>,
     pub auto_draw: bool,
     pub mods_menu_open: bool,
+    /// Página visible del menú de shaders (sale de más de siete a la vez).
+    pub mods_menu_page: usize,
     /// Si ya se encendio la interfaz tactil del juego (1.9.3). Se hace una sola vez por sesion.
     pub game_touch_applied: bool,
     pub mods_click_handled: bool,
@@ -1557,6 +1559,7 @@ impl Game {
             model_matrix_stack: Vec::new(),
             auto_draw: true,
             mods_menu_open: false,
+            mods_menu_page: 0,
             game_touch_applied: false,
             mods_click_handled: false,
             gb_filter_active: false,
@@ -3081,12 +3084,31 @@ impl Game {
         self.game_root().join("mods/active.flag").is_file()
     }
 
-    fn mods_menu_lines(&self) -> Vec<String> {
+    /// Los shaders del menú: el id y el texto de cada fila, tal como los dejó `mods/menu.txt`.
+    fn mods_menu_entries(&self) -> Vec<(String, String)> {
         std::fs::read_to_string(self.game_root().join("mods/menu.txt"))
             .unwrap_or_default()
             .lines()
-            .map(str::to_string)
+            .filter_map(|line| line.split_once('\t'))
+            .map(|(id, text)| (id.to_string(), text.to_string()))
             .collect()
+    }
+
+    /// Filas por página del menú de shaders.
+    const MODS_PER_PAGE: usize = 7;
+
+    fn mods_menu_page_count(&self) -> usize {
+        self.mods_menu_entries().len().div_ceil(Self::MODS_PER_PAGE).max(1)
+    }
+
+    fn mods_menu_prev_rect(&self) -> (i32, i32, i32, i32) {
+        let (x1, _, _, y2) = self.mods_menu_panel();
+        (x1 + 8, y2 - 28, x1 + 48, y2 - 10)
+    }
+
+    fn mods_menu_next_rect(&self) -> (i32, i32, i32, i32) {
+        let (_, _, x2, y2) = self.mods_menu_panel();
+        (x2 - 48, y2 - 28, x2 - 8, y2 - 10)
     }
 
     fn mods_button_rect(&self) -> (i32, i32, i32, i32) {
@@ -3169,21 +3191,26 @@ impl Game {
         self.mods_click_handled = true;
         let (x, y) = (self.input.mouse_x(), self.input.mouse_y());
         let root = self.game_root();
-        let lines = self.mods_menu_lines();
-        for (index, line) in lines.iter().take(7).enumerate() {
+        let entries = self.mods_menu_entries();
+        let pages = self.mods_menu_page_count();
+        self.mods_menu_page = self.mods_menu_page.min(pages - 1);
+        let first = self.mods_menu_page * Self::MODS_PER_PAGE;
+        for (index, (id, _)) in entries.iter().skip(first).take(Self::MODS_PER_PAGE).enumerate() {
             let (x1, y1, x2, y2) = self.mods_menu_row(index);
             if x >= x1 && x <= x2 && y >= y1 && y <= y2 {
-                let name = line.split("  [").next().unwrap_or("").trim().to_ascii_lowercase();
-                let id = if name == "crt" {
-                    Some("crt")
-                } else if name == "game boy" || name == "gb" {
-                    Some("gb")
-                } else {
-                    None
-                };
-                if let Some(id) = id {
-                    self.toggle_mod(&root, id);
-                }
+                self.toggle_mod(&root, id);
+                return;
+            }
+        }
+        if pages > 1 {
+            let (x1, y1, x2, y2) = self.mods_menu_prev_rect();
+            if x >= x1 && x <= x2 && y >= y1 && y <= y2 {
+                self.mods_menu_page = (self.mods_menu_page + pages - 1) % pages;
+                return;
+            }
+            let (x1, y1, x2, y2) = self.mods_menu_next_rect();
+            if x >= x1 && x <= x2 && y >= y1 && y <= y2 {
+                self.mods_menu_page = (self.mods_menu_page + 1) % pages;
                 return;
             }
         }

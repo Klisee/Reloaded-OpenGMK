@@ -188,6 +188,21 @@ pub struct CrtSettings {
     pub saturation: f32,
     pub glow: f32,
     pub corner: f32,
+    /// Filtro de escalado: 0 sin filtro (píxeles), 1 bilineal, 2 bilineal nítido, 3 Scale2x.
+    #[serde(default)]
+    pub filter: f32,
+    /// Fuerza de la rejilla entre píxeles del juego (pantalla LCD).
+    #[serde(default)]
+    pub grid: f32,
+    /// Cuánto se pasa a blanco y negro.
+    #[serde(default)]
+    pub gray: f32,
+    /// Cuánto se tiñe de sepia.
+    #[serde(default)]
+    pub sepia: f32,
+    /// Corrección de color de la pantalla de la Game Boy Advance.
+    #[serde(default)]
+    pub gba: f32,
 }
 
 impl Default for CrtSettings {
@@ -205,12 +220,18 @@ impl Default for CrtSettings {
             saturation: 1.08,
             glow: 0.15,
             corner: 0.07,
+            filter: 0.0,
+            grid: 0.0,
+            gray: 0.0,
+            sepia: 0.0,
+            gba: 0.0,
         }
     }
 }
 
 impl CrtSettings {
-    /// A no-op CRT setup, used when only another post-process (Game Boy palette) is active.
+    /// A no-op setup: the base of every non-CRT shader, and what is used when only another
+    /// post-process (Game Boy palette) is active.
     pub fn neutral() -> Self {
         Self {
             curvature: 0.0,
@@ -225,6 +246,11 @@ impl CrtSettings {
             saturation: 1.0,
             glow: 0.0,
             corner: 0.0,
+            filter: 0.0,
+            grid: 0.0,
+            gray: 0.0,
+            sepia: 0.0,
+            gba: 0.0,
         }
     }
 }

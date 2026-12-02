@@ -626,8 +626,11 @@ impl Game {
             None,
             Real::from(1.0),
         );
-        let lines = self.mods_menu_lines();
-        for (index, line) in lines.iter().take(7).enumerate() {
+        let entries = self.mods_menu_entries();
+        let pages = self.mods_menu_page_count();
+        let page = self.mods_menu_page.min(pages - 1);
+        let lines: Vec<String> = entries.into_iter().map(|(_, text)| text).collect();
+        for (index, line) in lines.iter().skip(page * Self::MODS_PER_PAGE).take(Self::MODS_PER_PAGE).enumerate() {
             let (rx1, ry1, rx2, ry2) = self.mods_menu_row(index);
             let hovered = mouse_x >= rx1 && mouse_x <= rx2 && mouse_y >= ry1 && mouse_y <= ry2;
             if hovered {
@@ -665,7 +668,42 @@ impl Game {
             self.draw_string(
                 Real::from(center),
                 Real::from(f64::from(y1) + 40.0),
-                gml::String::from("Sin shaders activos"),
+                gml::String::from("No hay shaders instalados"),
+                None,
+                None,
+                Real::from(1.0),
+                Real::from(1.0),
+                Real::from(0.0),
+                None,
+                Real::from(1.0),
+            );
+        }
+        if pages > 1 {
+            let buttons = [
+                (self.mods_menu_prev_rect(), "<"),
+                (self.mods_menu_next_rect(), ">"),
+            ];
+            for ((bx1, by1, bx2, by2), label) in buttons {
+                let hovered = mouse_x >= bx1 && mouse_x <= bx2 && mouse_y >= by1 && mouse_y <= by2;
+                self.draw_colour = if hovered { Colour::from(0x00ffffu32) } else { Colour::new(1.0, 1.0, 1.0) };
+                self.draw_string(
+                    Real::from(f64::from(bx1 + bx2) * 0.5),
+                    Real::from(f64::from(by1) + 2.0),
+                    gml::String::from(label),
+                    None,
+                    None,
+                    Real::from(1.0),
+                    Real::from(1.0),
+                    Real::from(0.0),
+                    None,
+                    Real::from(1.0),
+                );
+            }
+            self.draw_colour = Colour::new(0.75, 0.75, 0.75);
+            self.draw_string(
+                Real::from(center),
+                Real::from(f64::from(self.mods_menu_panel().3) - 38.0),
+                gml::String::from(format!("{}/{}", page + 1, pages).as_str()),
                 None,
                 None,
                 Real::from(1.0),

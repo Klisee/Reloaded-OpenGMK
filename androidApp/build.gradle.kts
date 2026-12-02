@@ -68,6 +68,12 @@ android {
         }
     }
 
+    sourceSets {
+        // Los shaders incluidos viven en engine/shaders: el motor los embebe y el launcher los
+        // copia al juego desde ahí, así hay una sola copia de cada manifiesto.
+        getByName("main").assets.srcDir("../engine/shaders")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
