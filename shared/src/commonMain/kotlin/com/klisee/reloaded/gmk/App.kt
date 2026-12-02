@@ -4580,7 +4580,7 @@ internal fun AboutScreen(appVersion: String, logo: Painter?, onOpenUrl: (String)
             AboutSection(tr("CÓDIGO Y LICENCIAS", "CODE AND LICENSES", "CÓDIGO E LICENÇAS")) {
                 var openLicense by remember { mutableStateOf<LicenseItem?>(null) }
                 val everything = licenseGroups().flatMap { it.items }
-                val featured = everything.filter { it.name in setOf("Reloaded OpenGMK", "OpenGMK", "wgpu", "Arimo", "Google Sans Flex", "Pixelarticons", "Backdrop") }
+                val featured = everything.filter { it.name in setOf("Reloaded OpenGMK", "OpenGMK", "wgpu", "Pixelify Sans", "Google Sans Flex", "Pixelarticons", "Backdrop") }
                 LicenseRows(featured) { openLicense = it }
                 openLicense?.let { LicenseTextDialog(it) { openLicense = null } }
                 Button(

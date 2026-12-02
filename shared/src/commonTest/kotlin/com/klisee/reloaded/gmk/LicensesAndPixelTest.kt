@@ -36,8 +36,8 @@ class LicensesAndPixelTest {
         assertTrue("GNU GENERAL PUBLIC LICENSE" in licenseFile("gpl-2.0").readText())
         assertEquals(File("../LICENSE").readText(), licenseFile("gpl-2.0").readText(), "la GPL de la app es la del repositorio")
         assertTrue("Apache License" in licenseFile("apache-2.0").readText())
-        assertTrue("SIL OPEN FONT LICENSE" in licenseFile("ofl-arimo").readText())
-        assertTrue("Copyright" in licenseFile("ofl-arimo").readText() && "Arimo" in licenseFile("ofl-arimo").readText())
+        assertTrue("SIL OPEN FONT LICENSE" in licenseFile("ofl-pixelify-sans").readText())
+        assertTrue("Pixelify" in licenseFile("ofl-pixelify-sans").readText())
         assertTrue("Pixelarticons" in licenseFile("mit-pixelarticons").readText() || "Gerrit Halfmann" in licenseFile("mit-pixelarticons").readText())
         assertTrue("wgpu" in licenseFile("rust-dependencies").readText(), "la lista de Rust debe incluir wgpu")
     }

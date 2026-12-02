@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 
 val LocalLiquidGlass = staticCompositionLocalOf { false }
 
-/** Verdadero con el tema Pixel (morado, fuente Arimo e iconos de pixel art). */
+/** Verdadero con el tema Pixel (morado, fuente Pixelify Sans e iconos de pixel art). */
 val LocalPixelTheme = staticCompositionLocalOf { false }
 
 private val ReloadedShapes = Shapes(
@@ -50,7 +50,7 @@ fun ReloadedTheme(
     content: @Composable () -> Unit,
 ) {
     val pixel = theme == "pixel"
-    // Con el tema Pixel la tipografía es siempre Arimo, con los títulos más gruesos.
+    // Con el tema Pixel la tipografía es siempre Pixelify Sans, con los títulos más gruesos.
     val family = if (pixel) reloadedPixelFont() else fontFamily
     val base = Typography()
     val typography = remember(family, pixel) {

@@ -91,7 +91,7 @@ internal fun licenseGroups(): List<LicenseGroup> = listOf(
     LicenseGroup(
         tr("Tipografías", "Typefaces", "Tipografias"),
         listOf(
-            LicenseItem("Arimo", "SIL OFL 1.1", tr("La fuente del tema Pixel", "The Pixel theme's font", "A fonte do tema Pixel"), listOf("ofl-arimo")),
+            LicenseItem("Pixelify Sans", "SIL OFL 1.1", tr("La fuente de PixelReloaded", "The PixelReloaded font", "A fonte do PixelReloaded"), listOf("ofl-pixelify-sans")),
             LicenseItem("Google Sans Flex", "SIL OFL 1.1", tr("La fuente de la app", "The app's font", "A fonte do app"), listOf("ofl-google-sans-flex")),
             LicenseItem("Inter", "SIL OFL 1.1", tr("La fuente de los titulares", "The headline font", "A fonte dos títulos"), listOf("ofl-inter")),
         ),

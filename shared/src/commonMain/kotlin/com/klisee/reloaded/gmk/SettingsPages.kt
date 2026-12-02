@@ -421,22 +421,22 @@ internal fun AppearanceScreen(
             preview = { StylePreview(glass = false) },
         )
         ChoiceCard(
+            selected = theme == "pixel",
+            onClick = { onThemeChange("pixel") },
+            title = "PixelReloaded",
+            body = tr(
+                "Morados profundos, formas redondeadas y llamativas, fuente Pixelify Sans e iconos de pixel art.",
+                "Deep purples, bold rounded shapes, the Pixelify Sans font and pixel-art icons.",
+                "Roxos profundos, formas arredondadas e marcantes, a fonte Pixelify Sans e ícones de pixel art.",
+            ),
+            preview = { PixelStylePreview() },
+        )
+        ChoiceCard(
             selected = theme == "liquid",
             onClick = { onThemeChange("liquid") },
             title = "Liquid Glass",
             body = tr("Cristal translúcido, reflejos y fondo degradado.", "Translucent glass, reflections and gradient background.", "Vidro translúcido, reflexos e fundo degradê."),
             preview = { StylePreview(glass = true) },
-        )
-        ChoiceCard(
-            selected = theme == "pixel",
-            onClick = { onThemeChange("pixel") },
-            title = "Pixel",
-            body = tr(
-                "Morados profundos, formas redondeadas y llamativas, fuente Arimo e iconos de pixel art.",
-                "Deep purples, bold rounded shapes, the Arimo font and pixel-art icons.",
-                "Roxos profundos, formas arredondadas e marcantes, a fonte Arimo e ícones de pixel art.",
-            ),
-            preview = { PixelStylePreview() },
         )
     }
 }

@@ -70,7 +70,7 @@ actualización y se perderían los datos privados.
 - Ajustes de vídeo, frames, tema y apariencia, divididos en submenús (Idioma, Apariencia, Gráficos).
 - Interfaz y juego en español, inglés y portugués.
 - Logs compartibles desde la propia app.
-- Interfaz compartida con Compose Multiplatform y tres estilos: Material You, Liquid Glass y Pixel (morados, fuente Arimo e iconos de pixel art).
+- Interfaz compartida con Compose Multiplatform y tres estilos: Material You, PixelReloaded y Liquid Glass (morados, fuente Pixelify Sans e iconos de pixel art).
 - Avisos y licencias de todos los componentes de terceros, con el texto completo, dentro de la app.
 
 ## Qué necesitas
@@ -169,7 +169,7 @@ y licencias**.
 | [Coil](https://github.com/coil-kt/coil) | Carga de imágenes | Apache-2.0 |
 | [Backdrop](https://github.com/Kyant0/AndroidLiquidGlass) (Kyant0) | El efecto de cristal de Liquid Glass | Apache-2.0 |
 | [FileKit](https://github.com/vinceglb/FileKit) | Selector de archivos | MIT |
-| [Arimo](https://github.com/googlefonts/arimo) | Fuente del tema Pixel | SIL OFL 1.1 |
+| [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) | Fuente de pixel art de PixelReloaded | SIL OFL 1.1 |
 | [Google Sans Flex](https://github.com/googlefonts/googlesans-flex) | Fuente de la app | SIL OFL 1.1 |
 | [Inter](https://github.com/rsms/inter) | Fuente de los titulares | SIL OFL 1.1 |
 | [Pixelarticons](https://github.com/halfmage/pixelarticons) | Iconos de pixel art del tema Pixel | MIT |
@@ -184,7 +184,7 @@ completa, con la licencia y el repositorio de cada uno, está en
 - **Pokémon Reloaded**, obra de **F3R Productions**: [el blog del juego](https://pokemon-reloaded.blogspot.com/)
 - **OpenGMK**, la reimplementación del motor: [github.com/OpenGMK/OpenGMK](https://github.com/OpenGMK/OpenGMK)
 - **LixarXDX**, por el rediseño de los controles táctiles y los controles clásicos.
-- **Google Sans Flex** y **Arimo**, las tipografías de la app, e **Inter** para los titulares.
+- **Google Sans Flex** y **Pixelify Sans**, las tipografías de la app, e **Inter** para los titulares.
 - **Pixelarticons**, de Gerrit Halfmann, los iconos de pixel art del tema Pixel.
 
 Pokémon es una marca de Nintendo, Game Freak y Creatures. Este proyecto no está afiliado ni
