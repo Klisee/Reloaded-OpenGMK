@@ -66,10 +66,12 @@ actualización y se perderían los datos privados.
 - Controles táctiles por perfil, con editor de posición, tamaño, visibilidad y sprites.
 - Mandos físicos y reasignación de controles.
 - Gestión de partidas: importar, exportar, borrar y mover entre ranuras.
-- Shaders (CRT y Game Boy) y paquetes de controles.
-- Ajustes de vídeo, frames, tema y apariencia.
+- 53 shaders (CRT, Game Boy y Game Boy Color, Escala x4, VHS con sonido de cinta, duotonos, semitono...), hasta 2 a la vez, y paquetes de controles.
+- Ajustes de vídeo, frames, tema y apariencia, divididos en submenús (Idioma, Apariencia, Gráficos).
+- Interfaz y juego en español, inglés y portugués.
 - Logs compartibles desde la propia app.
-- Interfaz compartida con Compose Multiplatform y temas Material You y Liquid Glass.
+- Interfaz compartida con Compose Multiplatform y tres estilos: Material You, Liquid Glass y Pixel (morados, fuente Arimo e iconos de pixel art).
+- Avisos y licencias de todos los componentes de terceros, con el texto completo, dentro de la app.
 
 ## Qué necesitas
 
@@ -147,12 +149,43 @@ Este proyecto se distribuye bajo la **GNU General Public License v2.0, solo esta
 Los archivos originales de Pokémon Reloaded no forman parte de este repositorio ni se distribuyen
 con la app; son obra de F3R Productions y se rigen por sus propios términos.
 
+### Componentes de terceros
+
+Reloaded OpenGMK usa software libre de terceros. Todos los textos de licencia están en la carpeta
+[`licenses/`](licenses) y se pueden leer también dentro de la app, en **Ajustes → Acerca de → Avisos
+y licencias**.
+
+| Componente | Para qué sirve | Licencia |
+| --- | --- | --- |
+| [OpenGMK](https://github.com/OpenGMK/OpenGMK) | El motor de Game Maker 8 | GPL-2.0-only |
+| [wgpu](https://github.com/gfx-rs/wgpu) y naga | Gráficos modernos (Vulkan, Metal, DirectX) y traducción de shaders | MIT OR Apache-2.0 |
+| [ash](https://github.com/ash-rs/ash) | Enlace de Rust con Vulkan | MIT OR Apache-2.0 |
+| [glow](https://github.com/grovesNL/glow) | Acceso a OpenGL y OpenGL ES | MIT OR Apache-2.0 OR Zlib |
+| [imgui-rs](https://github.com/imgui-rs/imgui-rs) | Interfaz de depuración | MIT OR Apache-2.0 |
+| ramen | Ventanas multiplataforma | Zlib |
+| [rustysynth](https://github.com/sinshu/rustysynth) | Sintetizador MIDI con SoundFont | MIT |
+| [libsoundio](https://github.com/andrewrk/libsoundio) | Salida de audio en escritorio | MIT |
+| [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform), AndroidX, Kotlin y kotlinx | La interfaz y la base del launcher | Apache-2.0 |
+| [Coil](https://github.com/coil-kt/coil) | Carga de imágenes | Apache-2.0 |
+| [Backdrop](https://github.com/Kyant0/AndroidLiquidGlass) (Kyant0) | El efecto de cristal de Liquid Glass | Apache-2.0 |
+| [FileKit](https://github.com/vinceglb/FileKit) | Selector de archivos | MIT |
+| [Arimo](https://github.com/googlefonts/arimo) | Fuente del tema Pixel | SIL OFL 1.1 |
+| [Google Sans Flex](https://github.com/googlefonts/googlesans-flex) | Fuente de la app | SIL OFL 1.1 |
+| [Inter](https://github.com/rsms/inter) | Fuente de los titulares | SIL OFL 1.1 |
+| [Pixelarticons](https://github.com/halfmage/pixelarticons) | Iconos de pixel art del tema Pixel | MIT |
+| [Material Icons](https://github.com/google/material-design-icons) | Iconos de la interfaz | Apache-2.0 |
+
+El motor lleva además **212 paquetes de Rust** (MIT, Apache-2.0, Zlib, ISC, BSD y similares). La lista
+completa, con la licencia y el repositorio de cada uno, está en
+[`licenses/rust-dependencies.txt`](licenses/rust-dependencies.txt).
+
 ## Créditos
 
 - **Pokémon Reloaded**, obra de **F3R Productions**: [el blog del juego](https://pokemon-reloaded.blogspot.com/)
 - **OpenGMK**, la reimplementación del motor: [github.com/OpenGMK/OpenGMK](https://github.com/OpenGMK/OpenGMK)
 - **LixarXDX**, por el rediseño de los controles táctiles y los controles clásicos.
-- **Google Sans Flex**, la tipografía de la app.
+- **Google Sans Flex** y **Arimo**, las tipografías de la app, e **Inter** para los titulares.
+- **Pixelarticons**, de Gerrit Halfmann, los iconos de pixel art del tema Pixel.
 
 Pokémon es una marca de Nintendo, Game Freak y Creatures. Este proyecto no está afiliado ni
 respaldado por ellos.

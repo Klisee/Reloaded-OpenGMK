@@ -107,7 +107,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
@@ -155,7 +154,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-private enum class Pushed { About, Saves, Mods, Touch, TouchEditor, TouchAppearance, TouchAssets, Fps, Language, Appearance, Graphics, Controls, Updates }
+private enum class Pushed { About, Saves, Mods, Touch, TouchEditor, TouchAppearance, TouchAssets, Fps, Language, Appearance, Graphics, Licenses, Controls, Updates }
 
 @Composable
 fun App(
@@ -203,6 +202,9 @@ fun App(
         if (theme == "liquid") {
             BackdropSource(backdrop) { LiquidGlassBackground() }
         }
+        if (theme == "pixel") {
+            PixelBackground()
+        }
         BoxWithConstraints {
         val wide = maxWidth >= 900.dp
         var onboarded by remember { mutableStateOf(settings.onboardingDone) }
@@ -215,6 +217,7 @@ fun App(
                 pushed = when (pushed) {
                     Pushed.TouchEditor, Pushed.TouchAppearance, Pushed.TouchAssets -> Pushed.Touch
                 Pushed.Fps -> Pushed.Graphics
+                    Pushed.Licenses -> Pushed.About
                     else -> null
                 }
             } else {
@@ -309,7 +312,8 @@ fun App(
         val current = pushed
         if (current != null) {
             when (current) {
-                Pushed.About -> AboutScreen(appVersion = appVersion, logo = logo, onOpenUrl = onOpenUrl, onBack = { pushed = null })
+                Pushed.About -> AboutScreen(appVersion = appVersion, logo = logo, onOpenUrl = onOpenUrl, onLicenses = { pushed = Pushed.Licenses }, onBack = { pushed = null })
+                Pushed.Licenses -> LicensesScreen(onBack = { pushed = Pushed.About })
                 Pushed.Saves -> SavesScreen(
                     repo = repo,
                     onPickZip = onPickZip,
@@ -4489,7 +4493,7 @@ private fun LogsScreen(repo: GameStore, revision: Int, onSettings: () -> Unit, o
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AboutScreen(appVersion: String, logo: Painter?, onOpenUrl: (String) -> Unit, onBack: () -> Unit) {
+internal fun AboutScreen(appVersion: String, logo: Painter?, onOpenUrl: (String) -> Unit, onLicenses: () -> Unit, onBack: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Scaffold(
         topBar = {
@@ -4574,27 +4578,19 @@ private fun AboutScreen(appVersion: String, logo: Painter?, onOpenUrl: (String) 
             }
 
             AboutSection(tr("CÓDIGO Y LICENCIAS", "CODE AND LICENSES", "CÓDIGO E LICENÇAS")) {
-                AboutCard {
-                    AboutLicenseRow(
-                        icon = Icons.Filled.Brush,
-                        title = tr("Tipografía", "Typography", "Tipografia"),
-                        detail = "Google Sans Flex",
-                        license = "SIL OFL",
-                    )
-                    AboutDivider()
-                    AboutLicenseRow(
-                        icon = Icons.Filled.Opacity,
-                        title = "Liquid Glass",
-                        detail = tr("Backdrop de Kyant0", "Backdrop by Kyant0", "Backdrop de Kyant0"),
-                        license = "Apache 2.0",
-                    )
-                    AboutDivider()
-                    AboutLicenseRow(
-                        icon = Icons.Filled.CatchingPokemon,
-                        title = "Pokémon",
-                        detail = tr("Nintendo, Game Freak y Creatures", "Nintendo, Game Freak and Creatures", "Nintendo, Game Freak e Creatures"),
-                        license = tr("Marcas de sus autores", "Trademarks of their owners", "Marcas registradas de seus autores"),
-                    )
+                var openLicense by remember { mutableStateOf<LicenseItem?>(null) }
+                val everything = licenseGroups().flatMap { it.items }
+                val featured = everything.filter { it.name in setOf("Reloaded OpenGMK", "OpenGMK", "wgpu", "Arimo", "Google Sans Flex", "Pixelarticons", "Backdrop") }
+                LicenseRows(featured) { openLicense = it }
+                openLicense?.let { LicenseTextDialog(it) { openLicense = null } }
+                Button(
+                    onClick = onLicenses,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Filled.Article, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("Ver todos los avisos y licencias", "See all notices and licenses", "Ver todos os avisos e licenças"))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
@@ -4607,23 +4603,14 @@ private fun AboutScreen(appVersion: String, logo: Painter?, onOpenUrl: (String) 
                         Text(tr("Ver código", "View code", "Ver código"))
                     }
                     OutlinedButton(
-                        onClick = { onOpenUrl("https://www.gnu.org/licenses/old-licenses/gpl-2.0.html") },
+                        onClick = { onOpenUrl("https://github.com/OpenGMK/OpenGMK") },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f),
                     ) {
-                        Icon(Icons.Filled.Article, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.Memory, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(7.dp))
-                        Text(tr("Licencia GPL", "GPL license", "Licença GPL"))
+                        Text(tr("Motor OpenGMK", "OpenGMK engine", "Motor OpenGMK"))
                     }
-                }
-                OutlinedButton(
-                    onClick = { onOpenUrl("https://github.com/OpenGMK/OpenGMK") },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Filled.Memory, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(7.dp))
-                    Text(tr("Ver el motor OpenGMK", "View the OpenGMK engine", "Ver o motor OpenGMK"))
                 }
             }
 
@@ -4785,34 +4772,6 @@ private fun AboutTextRow(text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
     )
-}
-
-@Composable
-private fun AboutLicenseRow(icon: ImageVector, title: String, detail: String, license: String) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.width(12.dp))
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = scheme.surfaceContainerHighest,
-        ) {
-            Text(
-                license,
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-        }
-    }
 }
 
 @Composable

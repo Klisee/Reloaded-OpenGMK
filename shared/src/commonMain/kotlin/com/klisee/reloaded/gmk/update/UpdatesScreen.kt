@@ -1,5 +1,7 @@
 package com.klisee.reloaded.gmk.update
 
+import com.klisee.reloaded.gmk.Icon
+
 import com.klisee.reloaded.gmk.tr
 
 import androidx.compose.animation.AnimatedVisibility
@@ -40,7 +42,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme

@@ -10,7 +10,9 @@
 - Importar el zip del juego funciona en más dispositivos: se corrigen los nombres con acentos que fallaban en Android 13 y 14.
 - Los mods pasan a llamarse Shaders, con 53 incluidos: CRT, Game Boy, Game Boy Color, Escala x4 (pixel art suavizado), Bilineal, Rejilla LCD, Líneas de escaneo, VHS, Cyberpunk, Semitono, Cámara térmica, Cine negro y muchos más. Se pueden tener hasta 2 activos a la vez (al activar un tercero se apaga el más antiguo) y también se activan desde dentro del juego.
 - Portugués: la interfaz y el juego (1.9.3) se pueden ver en portugués. El idioma se elige en Ajustes → Idioma, que ahora es un submenú.
-- Ajustes: todos los textos de la interfaz están traducidos al español, inglés y portugués.
+- Ajustes: todos los textos de la interfaz están traducidos al español, inglés y portugués. Ajustes se divide en grupos y submenús (Idioma con banderas, Apariencia, Gráficos) y Shaders se rediseña con categorías y filtros.
+- Nuevo tema Pixel: morados de la app oficial, fuente Arimo, formas redondeadas e iconos de pixel art (Pixelarticons).
+- Acerca de: nueva pantalla de avisos y licencias con el texto completo de cada licencia dentro de la app (wgpu, OpenGMK, tipografías, iconos y las 212 dependencias de Rust). El README lleva la misma tabla.
 - Lo nuevo está traducido al inglés.
 - Reloaded Online ya no forma parte de Reloaded OpenGMK. En su lugar hay una tarjeta que lleva al Online de Zibelan: https://reloadedonline.duckdns.org/
 

@@ -22,10 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 val LocalLiquidGlass = staticCompositionLocalOf { false }
+
+/** Verdadero con el tema Pixel (morado, fuente Arimo e iconos de pixel art). */
+val LocalPixelTheme = staticCompositionLocalOf { false }
 
 private val ReloadedShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
@@ -44,17 +49,22 @@ fun ReloadedTheme(
     shapesOverride: Shapes? = null,
     content: @Composable () -> Unit,
 ) {
+    val pixel = theme == "pixel"
+    // Con el tema Pixel la tipografía es siempre Arimo, con los títulos más gruesos.
+    val family = if (pixel) reloadedPixelFont() else fontFamily
     val base = Typography()
-    val typography = remember(fontFamily) {
+    val typography = remember(family, pixel) {
+        val fontFamily = family
+        fun TextStyle.titled() = if (pixel) copy(fontFamily = fontFamily, fontWeight = FontWeight.Bold) else copy(fontFamily = fontFamily)
         Typography(
             displayLarge = base.displayLarge.copy(fontFamily = fontFamily),
             displayMedium = base.displayMedium.copy(fontFamily = fontFamily),
             displaySmall = base.displaySmall.copy(fontFamily = fontFamily),
-            headlineLarge = base.headlineLarge.copy(fontFamily = fontFamily),
-            headlineMedium = base.headlineMedium.copy(fontFamily = fontFamily),
-            headlineSmall = base.headlineSmall.copy(fontFamily = fontFamily),
-            titleLarge = base.titleLarge.copy(fontFamily = fontFamily),
-            titleMedium = base.titleMedium.copy(fontFamily = fontFamily),
+            headlineLarge = base.headlineLarge.titled(),
+            headlineMedium = base.headlineMedium.titled(),
+            headlineSmall = base.headlineSmall.titled(),
+            titleLarge = base.titleLarge.titled(),
+            titleMedium = base.titleMedium.titled(),
             titleSmall = base.titleSmall.copy(fontFamily = fontFamily),
             bodyLarge = base.bodyLarge.copy(fontFamily = fontFamily),
             bodyMedium = base.bodyMedium.copy(fontFamily = fontFamily),
@@ -74,15 +84,116 @@ fun ReloadedTheme(
         "dark" -> true
         else -> systemPrefersDark() ?: isSystemInDarkTheme()
     }
-    val scheme = colorSchemeOverride ?: if (liquid) liquidGlassScheme(dark) else platformColorScheme(dark)
-    CompositionLocalProvider(LocalLiquidGlass provides liquid) {
+    // El tema Pixel lleva su propia paleta y formas: el escritorio no las pisa con los colores del sistema.
+    val scheme = if (pixel) pixelScheme(dark) else colorSchemeOverride ?: if (liquid) liquidGlassScheme(dark) else platformColorScheme(dark)
+    CompositionLocalProvider(LocalLiquidGlass provides liquid, LocalPixelTheme provides pixel, LocalPixelIcons provides pixel, LocalPixelDark provides dark) {
         MaterialTheme(
             colorScheme = scheme,
-            shapes = shapesOverride ?: ReloadedShapes,
+            shapes = if (pixel) PixelShapes else shapesOverride ?: ReloadedShapes,
             typography = typography,
             content = content,
         )
     }
+}
+
+/** Si el tema Pixel está en oscuro: lo lee el fondo degradado y las vistas previas. */
+val LocalPixelDark = staticCompositionLocalOf { true }
+
+/** Formas del tema Pixel: más redondeadas y rotundas, con el aire de Material Expressive. */
+private val PixelShapes = Shapes(
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(18.dp),
+    medium = RoundedCornerShape(28.dp),
+    large = RoundedCornerShape(36.dp),
+    extraLarge = RoundedCornerShape(48.dp),
+)
+
+/**
+ * Paleta del tema Pixel, sacada de los morados de la app oficial: tarjetas `#392846`, filas
+ * `#1F112C`, botones `#67447E` y un fondo que baja de `#230540` a casi negro.
+ */
+private fun pixelScheme(dark: Boolean): ColorScheme = if (dark) {
+    darkColorScheme(
+        primary = Color(0xFFC9A0E6),
+        onPrimary = Color(0xFF2A0F3D),
+        primaryContainer = Color(0xFF67447E),
+        onPrimaryContainer = Color(0xFFF6E8FF),
+        secondary = Color(0xFFCDBFDB),
+        onSecondary = Color(0xFF2C2038),
+        secondaryContainer = Color(0xFF392846),
+        onSecondaryContainer = Color(0xFFEBDDF6),
+        tertiary = Color(0xFF76E085),
+        onTertiary = Color(0xFF053A10),
+        tertiaryContainer = Color(0xFF1B4725),
+        onTertiaryContainer = Color(0xFFCFF7D6),
+        error = Color(0xFFFFB4AB),
+        onError = Color(0xFF690005),
+        errorContainer = Color(0xFF93000A),
+        onErrorContainer = Color(0xFFFFDAD6),
+        // El fondo lo pinta el degradado de PixelBackground: aquí queda transparente.
+        background = Color.Transparent,
+        onBackground = Color(0xFFEDE3F5),
+        surface = Color(0xFF1A0D26),
+        onSurface = Color(0xFFEDE3F5),
+        surfaceVariant = Color(0xFF392846),
+        onSurfaceVariant = Color(0xFFD0C2DC),
+        outline = Color(0xFF8E7F9B),
+        outlineVariant = Color(0xFF513E5E),
+        inverseSurface = Color(0xFFEDE3F5),
+        inverseOnSurface = Color(0xFF2B1E38),
+        inversePrimary = Color(0xFF67447E),
+        scrim = Color.Black,
+    ).copy(
+        surfaceContainerLowest = Color(0xFF12071C),
+        surfaceContainerLow = Color(0xFF1F112C),
+        surfaceContainer = Color(0xFF261735),
+        surfaceContainerHigh = Color(0xFF2F1F3E),
+        surfaceContainerHighest = Color(0xFF392846),
+    )
+} else {
+    lightColorScheme(
+        primary = Color(0xFF67447E),
+        onPrimary = Color(0xFFFFFFFF),
+        primaryContainer = Color(0xFFEBD7F7),
+        onPrimaryContainer = Color(0xFF2A0F3D),
+        secondary = Color(0xFF6F5D80),
+        onSecondary = Color(0xFFFFFFFF),
+        secondaryContainer = Color(0xFFE7DDF0),
+        onSecondaryContainer = Color(0xFF2C2038),
+        tertiary = Color(0xFF1E7A2E),
+        onTertiary = Color(0xFFFFFFFF),
+        tertiaryContainer = Color(0xFFC9F0CF),
+        onTertiaryContainer = Color(0xFF05250B),
+        background = Color.Transparent,
+        onBackground = Color(0xFF241730),
+        surface = Color(0xFFFBF7FF),
+        onSurface = Color(0xFF241730),
+        surfaceVariant = Color(0xFFE7DDF0),
+        onSurfaceVariant = Color(0xFF4E4058),
+        outline = Color(0xFF8A7B96),
+        outlineVariant = Color(0xFFD3C6DD),
+        inverseSurface = Color(0xFF392846),
+        inverseOnSurface = Color(0xFFF6E8FF),
+        inversePrimary = Color(0xFFC9A0E6),
+    ).copy(
+        surfaceContainerLowest = Color(0xFFFFFFFF),
+        surfaceContainerLow = Color(0xFFF6EFFB),
+        surfaceContainer = Color(0xFFF0E7F6),
+        surfaceContainerHigh = Color(0xFFEADFF2),
+        surfaceContainerHighest = Color(0xFFE3D6EC),
+    )
+}
+
+/** El fondo degradado del tema Pixel: del morado de arriba al casi negro de abajo. */
+@Composable
+fun PixelBackground() {
+    val dark = LocalPixelDark.current
+    val colors = if (dark) {
+        listOf(Color(0xFF230540), Color(0xFF0E0019), Color(0xFF000002))
+    } else {
+        listOf(Color(0xFFF3E9FB), Color(0xFFE9DCF4), Color(0xFFF8F3FC))
+    }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colors)))
 }
 
 private fun liquidGlassScheme(dark: Boolean) = if (dark) {

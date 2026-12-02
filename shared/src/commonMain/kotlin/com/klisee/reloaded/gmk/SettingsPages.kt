@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -178,7 +177,7 @@ internal fun OptionCard(
 }
 
 @Composable
-private fun PageTitle(text: String) {
+internal fun PageTitle(text: String) {
     Text(
         text.uppercase(),
         style = MaterialTheme.typography.labelMedium,
@@ -190,7 +189,7 @@ private fun PageTitle(text: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsPage(
+internal fun SettingsPage(
     title: String,
     onBack: () -> Unit,
     snackbar: SnackbarHostState? = null,
@@ -428,6 +427,46 @@ internal fun AppearanceScreen(
             body = tr("Cristal translúcido, reflejos y fondo degradado.", "Translucent glass, reflections and gradient background.", "Vidro translúcido, reflexos e fundo degradê."),
             preview = { StylePreview(glass = true) },
         )
+        ChoiceCard(
+            selected = theme == "pixel",
+            onClick = { onThemeChange("pixel") },
+            title = "Pixel",
+            body = tr(
+                "Morados profundos, formas redondeadas y llamativas, fuente Arimo e iconos de pixel art.",
+                "Deep purples, bold rounded shapes, the Arimo font and pixel-art icons.",
+                "Roxos profundos, formas arredondadas e marcantes, a fonte Arimo e ícones de pixel art.",
+            ),
+            preview = { PixelStylePreview() },
+        )
+    }
+}
+
+/** La vista previa del tema Pixel: el degradado morado, tarjetas redondeadas e iconos de pixel art. */
+@Composable
+internal fun PixelStylePreview() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .aspectRatio(2.6f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF230540), Color(0xFF0E0019), Color(0xFF000002)))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf("gamepad", "settings-cog", "globe", "colors-swatch").forEachIndexed { index, id ->
+                Box(
+                    Modifier
+                        .size(if (index == 0) 64.dp else 52.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(if (index == 0) Color(0xFF67447E) else Color(0xFF392846)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PixelIcons.named(id)?.let {
+                        androidx.compose.material3.Icon(it, contentDescription = null, tint = if (index == 0) Color.White else Color(0xFFC9A0E6), modifier = Modifier.size(if (index == 0) 34.dp else 28.dp))
+                    }
+                }
+            }
+        }
     }
 }
 
