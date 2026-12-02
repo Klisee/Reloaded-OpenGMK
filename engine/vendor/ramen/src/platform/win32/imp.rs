@@ -514,6 +514,11 @@ impl Window {
         }
     }
 
+    /// Adds events that did not come from the operating system to the buffer read by `events()`.
+    pub(crate) fn push_events(&mut self, events: impl IntoIterator<Item = crate::event::Event>) {
+        self.details.event_buffer.extend(events);
+    }
+
     pub(crate) fn poll_events(&mut self) {
         unsafe {
             let state = &mut *self.state.get();

@@ -165,6 +165,21 @@ impl Source for Mixer {
         });
 
         self.apply_gb_audio(buffer);
+        // Servidor web: el navegador escucha lo mismo que la ventana. Va aquí, con el búfer ya
+        // mezclado y el filtro GB aplicado, para que suene exactamente igual.
+        //
+        // Si hay alguien escuchando por la web, el altavoz del PC se silencia: si no, sonaría
+        // duplicado con un pequeño eco (el navegador va un poco por detrás del motor).
+        if crate::web::has_audio_listeners() {
+            if let Some(web) = crate::web::bridge() {
+                web.push_audio(buffer, self.channels.get(), self.sample_rate.get());
+            }
+            // Solo se calla el PC cuando el navegador ya confirmó que suena; si no, el usuario se
+            // quedaría sin audio en ninguno de los dos lados.
+            if crate::web::audio_is_playing_in_browser() {
+                buffer.iter_mut().for_each(|sample| *sample = 0.0);
+            }
+        }
         buffer.len()
     }
 

@@ -720,6 +720,14 @@ pub trait RendererTrait {
     fn set_gb(&mut self, _settings: Option<GbSettings>) {}
     fn set_gb_inverted(&mut self, _inverted: bool) {}
     fn present(&mut self, window_width: u32, window_height: u32, scaling: Scaling);
+
+    /// Devuelve el lienzo del juego en RGBA (ancho, alto, píxeles) para el servidor web.
+    ///
+    /// Es opcional: los backends que no lo implementen devuelven `None` y el servidor simplemente
+    /// no manda imagen. El lienzo es el del juego (320x180), no la ventana escalada.
+    fn canvas_rgba(&mut self) -> Option<(u32, u32, Vec<u8>)> {
+        None
+    }
     /// Presents one surface, stretched over the whole window. Used by the game's information window,
     /// which is drawn at window resolution instead of the game's small framebuffer.
     fn present_surface(&mut self, surface: AtlasRef, window_width: u32, window_height: u32);

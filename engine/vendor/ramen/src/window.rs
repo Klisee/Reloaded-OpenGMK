@@ -103,6 +103,15 @@ impl Window {
         self.0.poll_events()
     }
 
+    /// Appends events that did not come from the operating system.
+    ///
+    /// Used by the local web server so a browser can drive the game. The events are added to the
+    /// buffer that `poll_events()` fills, so the game consumes them exactly like a real key press;
+    /// `poll_events()` clears the buffer first, so they must be injected after it.
+    pub fn push_events(&mut self, events: impl IntoIterator<Item = Event>) {
+        self.0.push_events(events)
+    }
+
     /// Sets whether the window has any decorational border around it.
     /// 
     /// This function does not complete immediately - it simply sends a request to the operating system. The operating

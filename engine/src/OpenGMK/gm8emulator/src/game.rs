@@ -1736,6 +1736,10 @@ impl Game {
         game.globals.vars.clear();
         game.globalvars.clear();
 
+        // Servidor web local, si OPENGMK_WEB está definido. Arranca aquí y no en `main` para que
+        // el juego ya esté inicializado cuando llegue el primer frame.
+        crate::web::start();
+
         game.window.set_visible(true);
         #[cfg(not(target_os = "android"))]
         game.window.set_maximised(true);
@@ -6181,6 +6185,18 @@ impl Game {
         #[cfg(target_os = "android")]
         self.represent_if_ime_moved();
         self.window.poll_events();
+        // Si el servidor web está activo, sus teclas entran como eventos de ventana: el juego las
+        // procesa igual que las del teclado real, sin ramas nuevas en el manejo de input.
+        if let Some(web) = crate::web::bridge() {
+            for key in web.take_keys() {
+                let event = if key.pressed {
+                    Event::KeyboardDown(input::vk2ramen(key.vk))
+                } else {
+                    Event::KeyboardUp(input::vk2ramen(key.vk))
+                };
+                self.window.push_events(std::iter::once(event));
+            }
+        }
         // Apply releases a previous poll deferred, then snapshot the held state so a press and
         // its release landing in the SAME poll still leaves the button "held" for this poll
         // (see `Input::defer_release`). Without this, quick clicks/taps are lost and the game's

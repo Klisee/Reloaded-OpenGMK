@@ -37,6 +37,9 @@ pub mod ui_assets;
 pub(crate) mod gamepad;
 mod util;
 
+/// Servidor web local para jugar desde el navegador (`OPENGMK_WEB`).
+pub(crate) mod web;
+
 #[cfg(target_os = "android")]
 mod android_main;
 

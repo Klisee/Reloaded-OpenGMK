@@ -2413,6 +2413,41 @@ impl RendererImpl {
 }
 
 impl RendererTrait for RendererImpl {
+    /// Lee el framebuffer del juego (el de 320x180, no la ventana escalada) y lo devuelve en RGBA.
+    /// Se usa desde el servidor web local.
+    fn canvas_rgba(&mut self) -> Option<(u32, u32, Vec<u8>)> {
+        unsafe {
+            self.flush_queue();
+            let (width, height) = (self.framebuffer.width, self.framebuffer.height);
+            if width == 0 || height == 0 {
+                return None;
+            }
+            let mut fb_old = 0;
+            self.gl.GetIntegerv(gl::DRAW_FRAMEBUFFER_BINDING, &mut fb_old);
+            self.gl.BindFramebuffer(gl::FRAMEBUFFER, self.framebuffer.fbo);
+            // El framebuffer del juego es RGBA de 8 bits; `RGBA`/`UNSIGNED_BYTE` es la lectura
+            // segura en GLES2 y GL 3.0, que son los contextos que usa el motor.
+            self.gl.PixelStorei(gl::PACK_ALIGNMENT, 1);
+            let mut pixels = vec![0u8; (width * height * 4) as usize];
+            self.gl.ReadPixels(
+                0,
+                0,
+                width as i32,
+                height as i32,
+                gl::RGBA,
+                gl::UNSIGNED_BYTE,
+                pixels.as_mut_ptr().cast(),
+            );
+            self.gl.BindFramebuffer(gl::FRAMEBUFFER, fb_old as u32);
+            if self.gl.GetError() != gl::NO_ERROR {
+                return None;
+            }
+            // La textura del framebuffer ya está en el mismo orden en que la pinta el juego y en
+            // el que `draw_stored` la vuelca a la ventana, así que va tal cual al navegador.
+            Some((width, height, pixels))
+        }
+    }
+
     fn as_any(&self) -> &dyn Any {
         self
     }
@@ -4396,6 +4431,13 @@ impl RendererTrait for RendererImpl {
             // painted, not when the window is merely mapped.
             #[cfg(not(target_os = "android"))]
             crate::game_ready::presented();
+
+            // Servidor web local: copia el lienzo del juego para el navegador. Es caro, así que
+            // se limita a 20 fps y solo si hay alguien conectado.
+            if crate::web::wants_frame() {
+                let canvas = self.canvas_rgba();
+                crate::web::publish_canvas(canvas);
+            }
         }
     }
 
@@ -4436,6 +4478,13 @@ impl RendererTrait for RendererImpl {
             self.gl.Enable(gl::SCISSOR_TEST);
             self.imp.swap_buffers();
             self.gl.GetError();
+
+            // Las transiciones y los avisos del combate presentan por aquí, no por `present`: sin
+            // esto el navegador se quedaba congelado con la última imagen de la exploración.
+            if crate::web::wants_frame() {
+                let canvas = self.canvas_rgba();
+                crate::web::publish_canvas(canvas);
+            }
         }
     }
 
