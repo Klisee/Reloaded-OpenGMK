@@ -14,6 +14,16 @@ enum class TouchControls(val id: String, private val titleOf: () -> String) {
     val title: String get() = titleOf()
 }
 
+/// Cómo se ven los controles de Reloaded OpenGMK (no aplica a los oficiales).
+enum class TouchDesign(val id: String, private val titleOf: () -> String) {
+    /// Botones pixel art de siempre, con su joystick.
+    CLASSIC("classic", { tr("Diseño Clásico", "Classic design", "Design Clássico") }),
+    /// Botones planos y translúcidos, con sprite en todos los botones, joystick y cruceta propios.
+    TRANSPARENT("transparent", { tr("Diseño Transparente", "Transparent design", "Design Transparente") }),;
+
+    val title: String get() = titleOf()
+}
+
 /// Aspecto de los controles del launcher. No interviene cuando se usan los oficiales.
 enum class TouchStyle(val id: String, private val titleOf: () -> String) {
     /// Los sprites originales del juego.
@@ -32,6 +42,7 @@ enum class TouchStrength(private val titleOf: () -> String, val scale: Float) {
 
 data class TouchAppearance(
     val controls: TouchControls = TouchControls.DEFAULT,
+    val design: TouchDesign = TouchDesign.CLASSIC,
     val style: TouchStyle = TouchStyle.ORIGINAL,
     val colorHex: String = "original",
     val animations: Boolean = true,
@@ -43,6 +54,7 @@ data class TouchAppearance(
     fun encode(): String = buildString {
         appendLine("touch-appearance-v1")
         appendLine("controls=${controls.id}")
+        appendLine("design=${design.id}")
         appendLine("style=${style.id}")
         appendLine("tint=${tint?.let { it.toString(16).uppercase().padStart(6, '0') } ?: "original"}")
         appendLine("animations=${if (animations) 1 else 0}")
@@ -65,6 +77,7 @@ data class TouchAppearance(
                     legacyGame -> TouchControls.OFFICIAL
                     else -> TouchControls.entries.firstOrNull { it.id == fields["controls"] } ?: TouchControls.DEFAULT
                 },
+                design = TouchDesign.entries.firstOrNull { it.id == fields["design"] } ?: TouchDesign.CLASSIC,
                 style = TouchStyle.entries.firstOrNull { it.id == fields["style"] } ?: TouchStyle.ORIGINAL,
                 colorHex = fields["tint"]?.takeIf { it.matches(Regex("[a-fA-F0-9]{6}")) }?.uppercase() ?: "original",
                 animations = fields["animations"] != "0",

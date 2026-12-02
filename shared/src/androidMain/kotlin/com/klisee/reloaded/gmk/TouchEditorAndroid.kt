@@ -72,16 +72,25 @@ private fun TouchAppearance.image(bitmap: android.graphics.Bitmap, tint: Int?): 
     return android.graphics.Bitmap.createBitmap(pixels, bitmap.width, bitmap.height, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
+private var transparentSkinNames: Set<String>? = null
+
+/** Los sprites del diseño Transparente que lleva la app, con su ruta dentro de assets. */
+private fun transparentSkin(context: android.content.Context): Set<String> =
+    transparentSkinNames ?: (context.assets.list("transparent")?.map { "transparent/$it" }?.toSet() ?: emptySet()).also { transparentSkinNames = it }
+
 @Composable
 private fun controlImages(context: android.content.Context, prefs: AndroidTouchPreferences, appearance: TouchAppearance, profile: TouchProfile): Map<String, ImageBitmap> {
     val sprites = prefs.touchSprites
-    return remember(appearance.colorHex, sprites, profile) {
+    return remember(appearance.colorHex, appearance.design, sprites, profile) {
         val images = mutableMapOf<String, ImageBitmap>()
+        val transparent = appearance.design == TouchDesign.TRANSPARENT
         for (target in TouchSprites.targets) {
-            val name = target.asset ?: continue
-            val asset = TouchSprites.bundledAsset(target.id, profile) ?: continue
+            // Con el diseño Transparente todos los botones tienen sprite, también los que no lo tenían.
+            val name = target.asset ?: (if (transparent) "${target.id}.png" else null) ?: continue
+            val asset = TouchSprites.bundledAsset(target.id, profile) ?: (if (transparent) name else null) ?: continue
             runCatching {
-                context.assets.open(asset).use { stream ->
+                val path = if (transparent && "transparent/$asset" in transparentSkin(context)) "transparent/$asset" else asset
+                context.assets.open(path).use { stream ->
                     BitmapFactory.decodeStream(stream)?.let { bitmap ->
                         images[name] = appearance.image(bitmap, if (name.startsWith("joystick")) null else appearance.tint)
                     }
@@ -106,7 +115,7 @@ private fun DrawScope.drawControl(spec: TouchControlSpec, g: TouchGeometry, appe
     val halfWidth = g.halfWidth * scale
     val center = Offset(g.x, g.y)
     val custom = images["custom/" + spec.id]
-    val sprite = custom ?: spec.asset?.let { images[it] }
+    val sprite = custom ?: (spec.asset ?: if (appearance.design == TouchDesign.TRANSPARENT) "${spec.id}.png" else null)?.let { images[it] }
     if ((appearance.style == TouchStyle.ORIGINAL || custom != null) && sprite != null) {
         drawImage(sprite, dstOffset = IntOffset((g.x - halfWidth).roundToInt(), (g.y - radius).roundToInt()),
             dstSize = IntSize((halfWidth * 2).roundToInt().coerceAtLeast(1), (radius * 2).roundToInt().coerceAtLeast(1)),

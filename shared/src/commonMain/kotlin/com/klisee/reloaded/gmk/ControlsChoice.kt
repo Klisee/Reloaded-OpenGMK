@@ -62,6 +62,9 @@ fun ControlsChoiceCards(
     selected: TouchControls,
     onSelect: (TouchControls) -> Unit,
     modifier: Modifier = Modifier,
+    /** Diseño de los controles de Reloaded OpenGMK. Si es nulo no se ofrece la elección. */
+    design: TouchDesign? = null,
+    onDesign: (TouchDesign) -> Unit = {},
     /** Textos en el idioma elegido. Fuera del onboarding hay que pasarlos: ahí no hay proveedor. */
     t: LauncherStrings = LocalLauncherStrings.current,
 ) {
@@ -73,6 +76,36 @@ fun ControlsChoiceCards(
             selected = selected == TouchControls.DEFAULT,
             onClick = { onSelect(TouchControls.DEFAULT) },
         )
+        // Los dos diseños de los controles de Reloaded OpenGMK, justo debajo de ellos.
+        if (selected == TouchControls.DEFAULT && design != null) {
+            Column(Modifier.padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ControlsCard(
+                    kind = TouchControls.DEFAULT,
+                    title = TouchDesign.CLASSIC.title,
+                    body = tr(
+                        "Botones pixel art de siempre, con su joystick.",
+                        "The usual pixel-art buttons, with their joystick.",
+                        "Os botões pixel art de sempre, com o seu joystick.",
+                    ),
+                    selected = design == TouchDesign.CLASSIC,
+                    onClick = { onDesign(TouchDesign.CLASSIC) },
+                    compact = true,
+                )
+                ControlsCard(
+                    kind = TouchControls.DEFAULT,
+                    title = TouchDesign.TRANSPARENT.title,
+                    body = tr(
+                        "Botones planos y translúcidos: todos con sprite, más joystick y cruceta propios.",
+                        "Flat, translucent buttons: every one with a sprite, plus their own joystick and D-pad.",
+                        "Botões planos e translúcidos: todos com sprite, mais joystick e direcional próprios.",
+                    ),
+                    selected = design == TouchDesign.TRANSPARENT,
+                    onClick = { onDesign(TouchDesign.TRANSPARENT) },
+                    transparent = true,
+                    compact = true,
+                )
+            }
+        }
         ControlsCard(
             kind = TouchControls.OFFICIAL,
             title = t.controlsOfficialTitle,
@@ -90,6 +123,8 @@ private fun ControlsCard(
     body: String,
     selected: Boolean,
     onClick: () -> Unit,
+    transparent: Boolean = false,
+    compact: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val border by animateColorAsState(
@@ -118,13 +153,13 @@ private fun ControlsCard(
             },
     ) {
         Column(Modifier.padding(12.dp)) {
-            ControlsPreview(kind, Modifier.fillMaxWidth())
+            ControlsPreview(kind, Modifier.fillMaxWidth(), transparent)
             Spacer(Modifier.size(12.dp))
             Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         title,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = scheme.onSurface,
                     )
@@ -169,10 +204,10 @@ private const val DESIGN_W = 2000f
 private const val DESIGN_H = 900f
 
 @Composable
-private fun ControlsPreview(kind: TouchControls, modifier: Modifier = Modifier) {
+private fun ControlsPreview(kind: TouchControls, modifier: Modifier = Modifier, transparent: Boolean = false) {
     Canvas(modifier.aspectRatio(DESIGN_W / DESIGN_H)) {
         val s = size.width / DESIGN_W
-        withTransform({ scale(s, s, pivot = Offset.Zero) }) { drawPreview(kind) }
+        withTransform({ scale(s, s, pivot = Offset.Zero) }) { drawPreview(kind, transparent) }
     }
 }
 
@@ -196,7 +231,7 @@ private fun DrawScope.poly(color: Color, width: Float, vararg points: Float, alp
 private val BackdropTop = Color(0xFF262B3B)
 private val BackdropBottom = Color(0xFF10121A)
 
-private fun DrawScope.drawPreview(kind: TouchControls) {
+private fun DrawScope.drawPreview(kind: TouchControls, transparent: Boolean = false) {
     val shape = Path().apply { addRoundRect(RoundRect(0f, 0f, DESIGN_W, DESIGN_H, CornerRadius(56f, 56f))) }
     clipPath(shape) {
         // Fondo neutro y oscuro: deja que los controles sean lo único con color.
@@ -215,7 +250,7 @@ private fun DrawScope.drawPreview(kind: TouchControls) {
         drawPoints(dots, PointMode.Points, Color.White, strokeWidth = 5f, cap = StrokeCap.Round, alpha = 0.07f)
         drawViewport()
         when (kind) {
-            TouchControls.DEFAULT -> drawReloadedControls()
+            TouchControls.DEFAULT -> if (transparent) drawTransparentControls() else drawReloadedControls()
             TouchControls.OFFICIAL -> drawOfficialControls()
         }
     }
@@ -320,6 +355,42 @@ private fun DrawScope.drawReloadedControls() {
             }
             5 -> { drawCircle(Color(0xFFDDE3EA), 16f, Offset(cx - 4f, 46f), style = Stroke(7f)); seg(cx + 8f, 58f, cx + 24f, 74f, Color(0xFFDDE3EA), 8f) }
             else -> { disc(cx, 44f, 17f, Color(0xFFFFE1C4)); box(cx - 20f, 56f, 40f, 20f, Color(0xFF8A98B8), 8f); box(cx - 18f, 26f, 36f, 12f, Color(0xFF6B4A33), 6f) }
+        }
+    }
+}
+
+// --- Diseño Transparente: botones planos y translúcidos ----------------------------------------
+
+private val FlatFill = Color(0xFF3A3D45)
+private val FlatGlyph = Color(0xFFF2F2F5)
+
+private fun DrawScope.flat(x: Float, y: Float, size: Float) = box(x, y, size, size, FlatFill, size * 0.22f, 0.78f)
+
+private fun DrawScope.drawTransparentControls() {
+    // Joystick circular: base translúcida y palanca.
+    disc(270f, 630f, 185f, FlatFill, 0.62f)
+    disc(270f, 630f, 70f, Color(0xFF8A8D96), 0.9f)
+
+    // Rombo de acciones: Z abajo, X a la derecha, C a la izquierda y V arriba.
+    flat(1690f, 700f, 140f); poly(FlatGlyph, 14f, 1720f, 730f, 1800f, 730f, 1720f, 800f, 1800f, 800f)
+    flat(1835f, 570f, 130f); seg(1862f, 597f, 1938f, 673f, FlatGlyph, 14f); seg(1938f, 597f, 1862f, 673f, FlatGlyph, 14f)
+    flat(1545f, 570f, 130f); poly(FlatGlyph, 14f, 1645f, 600f, 1580f, 600f, 1580f, 645f, 1645f, 645f)
+    flat(1690f, 440f, 140f); poly(FlatGlyph, 14f, 1720f, 470f, 1760f, 535f, 1800f, 470f)
+
+    // Atajos: salir, pausa y los de la fila de arriba.
+    flat(765f, 760f, 90f); poly(FlatGlyph, 8f, 812f, 790f, 790f, 790f, 790f, 830f, 812f, 830f)
+    flat(960f, 760f, 90f); box(985f, 782f, 10f, 46f, FlatGlyph, 3f); box(1015f, 782f, 10f, 46f, FlatGlyph, 3f)
+    for (i in 0 until 7) {
+        val left = 558f + i * 144f
+        flat(left, 8f, 85f)
+        when (i) {
+            0 -> { drawCircle(FlatGlyph, 20f, Offset(left + 42f, 50f), style = Stroke(6f)); disc(left + 42f, 50f, 6f, FlatGlyph) }
+            1 -> { box(left + 26f, 28f, 14f, 44f, FlatGlyph, 4f); box(left + 46f, 28f, 14f, 44f, FlatGlyph, 4f) }
+            2 -> { box(left + 20f, 28f, 46f, 44f, FlatGlyph, 5f); seg(left + 33f, 36f, left + 33f, 64f, FlatFill, 3f); seg(left + 53f, 36f, left + 53f, 64f, FlatFill, 3f) }
+            3 -> { box(left + 28f, 24f, 30f, 50f, FlatGlyph, 6f); disc(left + 43f, 62f, 3.5f, FlatFill) }
+            4 -> { box(left + 18f, 26f, 50f, 34f, FlatGlyph, 12f); for (d in -1..1) disc(left + 43f + d * 12f, 43f, 3.6f, FlatFill) }
+            5 -> { drawCircle(FlatGlyph, 15f, Offset(left + 38f, 46f), style = Stroke(6f)); seg(left + 49f, 57f, left + 64f, 72f, FlatGlyph, 7f) }
+            else -> { disc(left + 43f, 40f, 14f, FlatGlyph); box(left + 24f, 56f, 38f, 18f, FlatGlyph, 8f) }
         }
     }
 }

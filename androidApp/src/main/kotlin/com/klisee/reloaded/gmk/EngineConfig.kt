@@ -34,11 +34,16 @@ object EngineConfig {
         // Con los controles oficiales dibuja el juego: el launcher no pinta ninguno y enciende la
         // interfaz del propio juego. Son dos formas de jugar, no dos capas a la vez.
         val gameOverlay = settings.touchAppearance.controls == TouchControls.OFFICIAL
+        // El diseño Transparente es el overlay «new» del motor, con los sprites planos; el Clásico
+        // es el overlay «classic», con el pixel art de siempre.
+        val transparent = settings.touchAppearance.design == TouchDesign.TRANSPARENT
         val touchStyle = when {
             gameOverlay -> "none"
             settings.touchStyle == "none" -> "none"
+            transparent -> "new"
             else -> "classic"
         }
+        applyTouchSkin(root, assets, transparent)
         File(root, "touch.conf").writeText(
             buildString {
                 appendLine("style=$touchStyle")
@@ -109,6 +114,26 @@ object EngineConfig {
                     target.writeText(builtin)
                 } else {
                     backfillEnglish(target, builtin)
+                }
+            }
+        }
+    }
+
+    /**
+     * Deja junto al juego los sprites del diseño elegido. Los del Clásico son los de la raíz de assets;
+     * los del Transparente viven en `assets/transparent` y se copian encima. Al volver al Clásico se
+     * restauran los originales y se quitan los que solo existen en el Transparente (números, letras,
+     * cruceta...), para que ese diseño no muestre botones planos sueltos.
+     */
+    fun applyTouchSkin(root: File, assets: AssetManager, transparent: Boolean) {
+        val skin = runCatching { assets.list("transparent")?.toList() }.getOrNull().orEmpty().filter { it.endsWith(".png") }
+        val originals = runCatching { assets.list("")?.toSet() }.getOrNull().orEmpty()
+        for (name in skin) {
+            runCatching {
+                when {
+                    transparent -> assets.open("transparent/$name").use { input -> File(root, name).outputStream().use { input.copyTo(it) } }
+                    name in originals -> assets.open(name).use { input -> File(root, name).outputStream().use { input.copyTo(it) } }
+                    else -> File(root, name).delete()
                 }
             }
         }

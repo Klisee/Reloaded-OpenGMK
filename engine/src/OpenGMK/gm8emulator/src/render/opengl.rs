@@ -1355,6 +1355,12 @@ fn load_skin(gl: &gl::Gl) -> (GLuint, [Option<SkinSlot>; MAX_SKIN_SLOTS]) {
     for (name, file) in [
         ("joystick", "joystick-base.png"),
         ("joystick-knob", "joystick-knob.png"),
+        // The Transparent design's D-pad: the plain cross and one picture per pressed arm.
+        ("dpad", "dpad.png"),
+        ("dpad-up", "dpad-up.png"),
+        ("dpad-down", "dpad-down.png"),
+        ("dpad-left", "dpad-left.png"),
+        ("dpad-right", "dpad-right.png"),
         // The honeycomb the party wheel puts its slots in, and the border that marks the picked one.
         ("selector", "seleccionarpokemon.png"),
         ("selection", "bordeseleccionar.png"),
@@ -2324,13 +2330,46 @@ impl RendererImpl {
         // Movement joystick: the pixel-art base with the knob on top that follows the thumb, or the
         // drawn ring when the artwork is not available.
         if touch_controls::movement_active() {
-            let (jcx, jcy) = touch_controls::joystick_center_in_window(ww, wh);
+            // Same rule as the wgpu backend: the classic joystick sits where the editor left it, the
+            // other design uses the movement control's own geometry (the one its hit test uses).
+            let classic = touch_controls::overlay_style() == touch_controls::OverlayStyle::Classic;
+            let (jcx, jcy) = if classic {
+                touch_controls::joystick_center_in_window(ww, wh)
+            } else {
+                touch_controls::movement_center()
+            };
             let (cx, cy) = (jcx * ww, jcy * wh);
-            let r = touch_controls::joystick_radius() * wh;
+            let r = if classic { touch_controls::joystick_radius() } else { touch_controls::movement_radius() } * wh;
             let (ox, oy) = touch_controls::movement_offset();
             let mut drew_sprite = false;
+            // D-pad mode of the Transparent design: the cross picture, or the one with the arm lit.
+            if appearance.style == crate::touch_appearance::Style::Modern
+                && !classic
+                && touch_controls::move_mode() == touch_controls::MoveMode::Dpad
+            {
+                let dirs = touch_controls::move_dirs();
+                let lit = ["dpad-up", "dpad-down", "dpad-left", "dpad-right"]
+                    .iter()
+                    .zip(dirs.iter())
+                    .find(|(_, on)| **on)
+                    .and_then(|(name, _)| overlay.art(name));
+                if let Some(uv) = lit.or_else(|| overlay.art("dpad")) {
+                    let start = sprites.len();
+                    let half = r * 1.05;
+                    push_sprite(&mut sprites, ww, wh, cx - half, cy - half, cx + half, cy + half, uv[0], uv[1], uv[2], uv[3]);
+                    for v in sprites[start..].chunks_exact_mut(8) {
+                        v[5] *= touch_controls::sprite_opacity();
+                        if let Some(t) = appearance.tint {
+                            v[2] *= t[0];
+                            v[3] *= t[1];
+                            v[4] *= t[2];
+                        }
+                    }
+                    drew_sprite = true;
+                }
+            }
             // Moderno draws the joystick artwork, semi-transparent.
-            if appearance.style == crate::touch_appearance::Style::Modern {
+            if !drew_sprite && appearance.style == crate::touch_appearance::Style::Modern {
                 if let (Some(base), Some(knob)) = (overlay.art("joystick"), overlay.art("joystick-knob")) {
                     let start = sprites.len();
                     let half = r * 1.05;

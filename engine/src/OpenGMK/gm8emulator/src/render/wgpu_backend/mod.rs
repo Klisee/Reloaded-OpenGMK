@@ -1318,6 +1318,12 @@ impl RendererImpl {
         for (name, file) in [
             ("joystick", "joystick-base.png"),
             ("joystick-knob", "joystick-knob.png"),
+            // The Transparent design's D-pad: the plain cross and one picture per pressed arm.
+            ("dpad", "dpad.png"),
+            ("dpad-up", "dpad-up.png"),
+            ("dpad-down", "dpad-down.png"),
+            ("dpad-left", "dpad-left.png"),
+            ("dpad-right", "dpad-right.png"),
             ("selector", "seleccionarpokemon.png"),
             ("selection", "bordeseleccionar.png"),
             ("field-selector", "field-selector.png"),
@@ -1703,15 +1709,46 @@ impl RendererImpl {
 
         // The movement control, drawn the same way.
         if touch_controls::movement_active() {
-            let (jcx, jcy) = touch_controls::joystick_center_in_window(ww, wh);
+            // The classic overlay keeps its joystick where the editor left it; the other design places
+            // its movement control by the same rule its hit test uses, so what is drawn is what is touched.
+            let classic = touch_controls::overlay_style() == touch_controls::OverlayStyle::Classic;
+            let (jcx, jcy) = if classic {
+                touch_controls::joystick_center_in_window(ww, wh)
+            } else {
+                touch_controls::movement_center()
+            };
             let (cx, cy) = (jcx * ww, jcy * wh);
-            let r = touch_controls::joystick_radius() * wh;
+            let r = if classic { touch_controls::joystick_radius() } else { touch_controls::movement_radius() } * wh;
             let (ox, oy) = touch_controls::movement_offset();
+            // D-pad mode of the Transparent design: the cross picture, or the one with the arm lit.
+            let dpad_uv = if !classic && touch_controls::move_mode() == touch_controls::MoveMode::Dpad {
+                let dirs = touch_controls::move_dirs();
+                let lit = ["dpad-up", "dpad-down", "dpad-left", "dpad-right"]
+                    .iter()
+                    .zip(dirs.iter())
+                    .find(|(_, on)| **on)
+                    .and_then(|(name, _)| touch_art(name));
+                lit.or_else(|| touch_art("dpad")).map(|(uv, _)| uv)
+            } else {
+                None
+            };
             // With artwork the joystick is the base picture with the knob on top; otherwise the
             // drawn ring.
             let base = touch_art("joystick");
             let knob = touch_art("joystick-knob");
-            if let (Some((base_uv, base_aspect)), Some((knob_uv, _))) = (base, knob) {
+            if let Some(uv) = dpad_uv {
+                let alpha = touch_controls::sprite_opacity();
+                let half = r * 1.05;
+                let mut corner = |x: f32, y: f32, u: f32, v: f32| {
+                    art.push([x, y, 1.0, 1.0, 1.0, alpha, u, v]);
+                };
+                corner(cx - half, cy - half, uv[0], uv[1]);
+                corner(cx + half, cy - half, uv[2], uv[1]);
+                corner(cx + half, cy + half, uv[2], uv[3]);
+                corner(cx - half, cy - half, uv[0], uv[1]);
+                corner(cx + half, cy + half, uv[2], uv[3]);
+                corner(cx - half, cy + half, uv[0], uv[3]);
+            } else if let (Some((base_uv, base_aspect)), Some((knob_uv, _))) = (base, knob) {
                 let alpha = touch_controls::sprite_opacity();
                 let half = r * 1.05 * base_aspect.max(1.0);
                 let mut push_quad = |x1: f32, y1: f32, x2: f32, y2: f32, uv: [f32; 4]| {

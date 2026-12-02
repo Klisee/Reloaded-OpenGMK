@@ -550,6 +550,7 @@ private fun Onboarding(
     var progress by remember { mutableStateOf(0) }
     var log by remember { mutableStateOf(emptyList<String>()) }
     var touchControls by remember { mutableStateOf(settings.touchAppearance.controls) }
+    var touchDesign by remember { mutableStateOf(settings.touchAppearance.design) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { post = latestBlogPost().getOrNull() }
 
@@ -701,6 +702,11 @@ private fun Onboarding(
                         )
                         else -> OnboardingPreferences(
                             controls = touchControls,
+                            design = touchDesign,
+                            onDesign = { chosen ->
+                                touchDesign = chosen
+                                settings.touchAppearance = settings.touchAppearance.copy(design = chosen)
+                            },
                             onControls = { chosen ->
                                 touchControls = chosen
                                 // Se guarda al elegir: así no se pierde aunque se cierre la app antes de terminar.
@@ -1422,7 +1428,12 @@ private fun OnboardingInstall(
 }
 
 @Composable
-private fun OnboardingPreferences(controls: TouchControls, onControls: (TouchControls) -> Unit) {
+private fun OnboardingPreferences(
+    controls: TouchControls,
+    onControls: (TouchControls) -> Unit,
+    design: TouchDesign,
+    onDesign: (TouchDesign) -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val display = reloadedDisplayFont()
     val t = LocalLauncherStrings.current
@@ -1450,7 +1461,7 @@ private fun OnboardingPreferences(controls: TouchControls, onControls: (TouchCon
             style = MaterialTheme.typography.bodyMedium,
             color = scheme.onSurface,
         )
-        ControlsChoiceCards(selected = controls, onSelect = onControls)
+        ControlsChoiceCards(selected = controls, onSelect = onControls, design = design, onDesign = onDesign)
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = scheme.surfaceContainerLow,
@@ -4039,6 +4050,8 @@ private fun TouchScreen(
                 ControlsChoiceCards(
                     selected = appearance.controls,
                     onSelect = { chosen -> saveAppearance(appearance.copy(controls = chosen)) },
+                    design = appearance.design,
+                    onDesign = { chosen -> saveAppearance(appearance.copy(design = chosen)) },
                     t = t,
                 )
             }
