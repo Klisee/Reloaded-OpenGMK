@@ -1856,6 +1856,11 @@ impl Game {
     }
 
     pub fn load_room(&mut self, room_id: i32) -> Result<(), Box<dyn std::error::Error>> {
+        if room_id == f3r::room::TITLE {
+            crate::game_ready::intro_shown();
+        } else if room_id == f3r::room::BOOT {
+            crate::game_ready::title_shown();
+        }
         let (room, room_state, is_stored) = if let Some(room) = self.assets.rooms.get_asset(room_id) {
             if let Some(p) = self.stored_rooms.iter().position(|x| x.id == room_id) {
                 (room.clone(), self.stored_rooms.remove(p), true)
@@ -3047,8 +3052,8 @@ impl Game {
     }
 
     /// El menú de shaders habla el mismo idioma que el juego.
-    pub(crate) fn mods_english(&self) -> bool {
-        crate::mods::is_english(&self.game_root())
+    pub(crate) fn mods_lang(&self) -> crate::mods::Lang {
+        crate::mods::game_language(&self.game_root())
     }
 
     fn mods_available(&self) -> bool {
@@ -3065,11 +3070,26 @@ impl Game {
             .collect()
     }
 
-    /// Filas por página del menú de shaders.
-    const MODS_PER_PAGE: usize = 7;
+    /// Alto de cada fila del menú de shaders.
+    const MODS_ROW_HEIGHT: i32 = 14;
+
+    /// Filas por página: las que caben entre el título y el pie, que lleva el indicador de página y
+    /// los botones. Se calcula con el alto del panel para que ninguna fila pise el pie.
+    fn mods_per_page(&self) -> usize {
+        let (_, y1, _, y2) = self.mods_menu_panel();
+        (((y2 - y1) - 64) / Self::MODS_ROW_HEIGHT).clamp(3, 10) as usize
+    }
+
+    /// Un texto del menú en los bytes que espera la fuente del juego. Sus textos son ANSI
+    /// (Windows-1252) también en las versiones 8.1, donde el resto del motor trabaja en UTF-8: sin
+    /// esto «Sépia» sale como «SÃ©pia» y «Ensueño» como «EnsueÃ±o».
+    pub(crate) fn menu_text(&self, text: &str) -> gml::String {
+        let (bytes, _, _) = encoding_rs::WINDOWS_1252.encode(text);
+        gml::String::from(bytes.as_ref())
+    }
 
     fn mods_menu_page_count(&self) -> usize {
-        self.mods_menu_entries().len().div_ceil(Self::MODS_PER_PAGE).max(1)
+        self.mods_menu_entries().len().div_ceil(self.mods_per_page()).max(1)
     }
 
     fn mods_menu_prev_rect(&self) -> (i32, i32, i32, i32) {
@@ -3095,7 +3115,8 @@ impl Game {
 
     fn mods_menu_row(&self, index: usize) -> (i32, i32, i32, i32) {
         let (x1, y1, x2, y2) = self.mods_menu_panel();
-        let row_h = ((y2 - y1 - 58) / 7).clamp(12, 18);
+        let _ = y2;
+        let row_h = Self::MODS_ROW_HEIGHT;
         let top = y1 + 30 + index as i32 * row_h;
         (x1 + 8, top, x2 - 8, top + row_h)
     }
@@ -3165,8 +3186,9 @@ impl Game {
         let entries = self.mods_menu_entries();
         let pages = self.mods_menu_page_count();
         self.mods_menu_page = self.mods_menu_page.min(pages - 1);
-        let first = self.mods_menu_page * Self::MODS_PER_PAGE;
-        for (index, (id, _)) in entries.iter().skip(first).take(Self::MODS_PER_PAGE).enumerate() {
+        let per_page = self.mods_per_page();
+        let first = self.mods_menu_page * per_page;
+        for (index, (id, _)) in entries.iter().skip(first).take(per_page).enumerate() {
             let (x1, y1, x2, y2) = self.mods_menu_row(index);
             if x >= x1 && x <= x2 && y >= y1 && y <= y2 {
                 self.toggle_mod(&root, id);

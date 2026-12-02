@@ -49,7 +49,13 @@ macro_rules! shader_file {
 
 /// Builds a NUL-terminated GLSL source: the version header (plus any GLES prelude) and the file body.
 fn shader_source(body: &str) -> Vec<u8> {
-    let out = CString::new(format!("{}{}", SHADER_VERSION, body))
+    shader_source_with(body, "")
+}
+
+/// Igual que [`shader_source`], con unas líneas `#define` justo después de la versión. Sirven para
+/// compilar solo las partes del shader que se van a usar.
+fn shader_source_with(body: &str, defines: &str) -> Vec<u8> {
+    let out = CString::new(format!("{}{}{}", SHADER_VERSION, defines, body))
         .expect("el shader no debe contener bytes nulos");
     out.as_bytes_with_nul().to_vec()
 }
@@ -395,6 +401,8 @@ pub struct RendererImpl {
     interp_amount: f32,
 
     crt: Option<CrtEffect>,
+    /// El último intento de compilar el shader de pantalla falló: no se vuelve a intentar a cada fotograma.
+    crt_failed: bool,
     crt_settings: Option<CrtSettings>,
     gb_settings: Option<GbSettings>,
     gb_inverted: bool,
@@ -486,6 +494,8 @@ struct Framebuffer {
 
 /// A self-contained full-screen shader pass for the CRT look.
 struct CrtEffect {
+    /// Qué partes del shader se compilaron: 0 básico, 1 con Scale4x.
+    variant: u8,
     program: GLuint,
     vao: GLuint,
     vbo: GLuint,
@@ -510,10 +520,21 @@ struct CrtEffect {
     loc_gb_invert: GLint,
     loc_fx: GLint,
     loc_gba: GLint,
+    loc_fx3: GLint,
+    loc_fx4: GLint,
+    loc_fx5: GLint,
+    loc_fx6: GLint,
+    loc_fx7: GLint,
+    loc_fx8: GLint,
+    loc_fx9: GLint,
+    loc_fx10: GLint,
+    loc_fx11: GLint,
 }
 
 impl CrtEffect {
-    unsafe fn new(gl: &gl::Gl) -> Result<Self, String> {
+    /// `variant`: 0 sin filtros pesados, 1 con Scale4x. Ese filtro es largo y
+    /// compilarlo siempre costaba varios segundos de pantalla negra al arrancar en algunas GPU.
+    unsafe fn new(gl: &gl::Gl, variant: u8) -> Result<Self, String> {
         let vertex_shader = gl.CreateShader(gl::VERTEX_SHADER);
         let vertex_source = shader_source(CRT_VERTEX_SHADER_SOURCE);
         gl.ShaderSource(vertex_shader, 1, &(vertex_source.as_ptr().cast()), ptr::null());
@@ -525,7 +546,11 @@ impl CrtEffect {
         }
 
         let fragment_shader = gl.CreateShader(gl::FRAGMENT_SHADER);
-        let fragment_source = shader_source(CRT_FRAGMENT_SHADER_SOURCE);
+        let defines = match variant {
+            1 => "#define SCALE4X\n",
+            _ => "",
+        };
+        let fragment_source = shader_source_with(CRT_FRAGMENT_SHADER_SOURCE, defines);
         gl.ShaderSource(fragment_shader, 1, &(fragment_source.as_ptr().cast()), ptr::null());
         gl.CompileShader(fragment_shader);
         gl.GetShaderiv(fragment_shader, gl::COMPILE_STATUS, &mut success);
@@ -583,6 +608,7 @@ impl CrtEffect {
 
         let loc = |name: &'static [u8]| gl.GetUniformLocation(program, name.as_ptr().cast());
         Ok(Self {
+            variant,
             program,
             vao,
             vbo,
@@ -607,6 +633,15 @@ impl CrtEffect {
             loc_gb_invert: loc(b"gb_invert\0"),
             loc_fx: loc(b"fx\0"),
             loc_gba: loc(b"gba\0"),
+            loc_fx3: loc(b"fx3\0"),
+            loc_fx4: loc(b"fx4\0"),
+            loc_fx5: loc(b"fx5\0"),
+            loc_fx6: loc(b"fx6\0"),
+            loc_fx7: loc(b"fx7\0"),
+            loc_fx8: loc(b"fx8\0"),
+            loc_fx9: loc(b"fx9\0"),
+            loc_fx10: loc(b"fx10\0"),
+            loc_fx11: loc(b"fx11\0"),
         })
     }
 }
@@ -795,6 +830,40 @@ impl ShapeBuilder {
 // the process termination time - but can be quite useful for Debug ones.
 
 impl RendererImpl {
+    /// Deja compilado el shader de pantalla con las partes que pide `variant` (`None`: la que ya haya,
+    /// o la básica). Devuelve si hay shader utilizable.
+    fn ensure_crt(&mut self, variant: Option<u8>) -> bool {
+        let wanted = variant.or(self.crt.as_ref().map(|c| c.variant)).unwrap_or(0);
+        if self.crt.as_ref().is_some_and(|c| c.variant == wanted) {
+            return true
+        }
+        if self.crt_failed && variant.is_none() {
+            return false
+        }
+        unsafe {
+            if let Some(old) = self.crt.take() {
+                self.gl.DeleteProgram(old.program);
+                self.gl.DeleteVertexArrays(1, &old.vao);
+                self.gl.DeleteBuffers(1, &old.vbo);
+            }
+            let started = std::time::Instant::now();
+            match CrtEffect::new(&self.gl, wanted) {
+                Ok(effect) => {
+                    eprintln!("[crt] shader de pantalla compilado (variante {wanted}) en {} ms", started.elapsed().as_millis());
+                    self.crt = Some(effect);
+                    self.crt_failed = false;
+                    true
+                },
+                Err(err) => {
+                    eprintln!("[crt] no se pudo crear el efecto: {err}");
+                    self.crt_failed = true;
+                    false
+                },
+            }
+        }
+    }
+
+
     pub fn new(options: &RendererOptions, connection: &Connection, window: &Window, clear_colour: Colour) -> Result<Self, String> {
         unsafe {
             let imp = native_gl::PlatformImpl::new(connection, window)?;
@@ -1027,13 +1096,9 @@ impl RendererImpl {
             gl.BindBufferBase(gl::UNIFORM_BUFFER, loc_state, buf_state);
             assert_eq!(gl.GetError(), 0);
 
-            let crt = match CrtEffect::new(&gl) {
-                Ok(effect) => Some(effect),
-                Err(err) => {
-                    eprintln!("[crt] no se pudo crear el efecto: {err}");
-                    None
-                },
-            };
+            // El shader de pantalla (CRT, filtros, efectos) se compila la primera vez que hace falta:
+            // es largo, y en algunas GPU compilarlo al arrancar dejaba la pantalla negra varios segundos.
+            let crt: Option<CrtEffect> = None;
 
             // Create Renderer
             let mut renderer = Self {
@@ -1088,6 +1153,7 @@ impl RendererImpl {
                 draw_offset: [0.0, 0.0],
                 interp_amount: 0.0,
                 crt,
+                crt_failed: false,
                 crt_settings: None,
                 gb_settings: None,
                 gb_inverted: false,
@@ -4195,14 +4261,25 @@ impl RendererTrait for RendererImpl {
     }
 
     fn set_crt(&mut self, settings: Option<CrtSettings>) {
-        self.crt_settings = if self.crt.is_some() { settings } else { None };
+        // Scale4x y Scale6x son las únicas partes que cambian el programa.
+        let variant = settings.map(|s| match s.filter.round() as i32 {
+            4 => 1,
+            _ => 0,
+        });
+        self.crt_settings = match settings {
+            Some(_) if self.ensure_crt(variant) => settings,
+            _ => None,
+        };
         if let Some(settings) = self.crt_settings {
             eprintln!("[crt] activo: curvatura={} scanline={}", settings.curvature, settings.scanline);
         }
     }
 
     fn set_gb(&mut self, settings: Option<GbSettings>) {
-        self.gb_settings = if self.crt.is_some() { settings } else { None };
+        self.gb_settings = match settings {
+            Some(_) if self.ensure_crt(None) => settings,
+            _ => None,
+        };
         if let Some(settings) = self.gb_settings {
             eprintln!("[gb] activo: fuerza={} dither={}", settings.strength, settings.dither);
         }
@@ -4253,7 +4330,7 @@ impl RendererTrait for RendererImpl {
                 // before the music starts, so the signal is the first sound being heard. The module
                 // owns the one-shot, the no-audio timeout, the error path and the destroy latch; a
                 // second driver here just makes sure the first sound is seen even if the pump is late.
-                crate::game_ready::poll(crate::game::audio::sound_started());
+                crate::game_ready::poll(crate::game_ready::is_ready_to_show());
             }
 
             // On Intel, glBlitFrameBuffer just does nothing if the scissor box is too big, which it
@@ -4312,6 +4389,19 @@ impl RendererTrait for RendererImpl {
                     self.gl.Uniform1f(crt.loc_gb_invert, if self.gb_inverted { 1.0 } else { 0.0 });
                     self.gl.Uniform4f(crt.loc_fx, settings.filter, settings.grid, settings.gray, settings.sepia);
                     self.gl.Uniform1f(crt.loc_gba, settings.gba);
+                    self.gl.Uniform4f(crt.loc_fx3, settings.invert, settings.posterize, settings.pixelate, settings.contrast);
+                    self.gl.Uniform4f(crt.loc_fx4, settings.hue, settings.temperature, settings.edge, settings.sharpen);
+                    self.gl.Uniform4f(crt.loc_fx5, settings.tint, settings.tint_r, settings.tint_g, settings.tint_b);
+                    {
+                        static FRAME: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+                        let frame = (FRAME.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 4096) as f32;
+                        self.gl.Uniform4f(crt.loc_fx6, settings.dither, settings.wobble, frame, 0.0);
+                    }
+                    self.gl.Uniform4f(crt.loc_fx7, settings.duo, settings.dark_r, settings.dark_g, settings.dark_b);
+                    self.gl.Uniform4f(crt.loc_fx8, settings.light_r, settings.light_g, settings.light_b, settings.halftone);
+                    self.gl.Uniform4f(crt.loc_fx9, settings.emboss, settings.interlace, settings.bleed, settings.glitch);
+                    self.gl.Uniform4f(crt.loc_fx10, settings.wave, settings.solarize, settings.gamma, settings.swap);
+                    self.gl.Uniform4f(crt.loc_fx11, settings.heatmap, settings.tilt, settings.vhs, 0.0);
                     self.gl.BindVertexArray(crt.vao);
                     self.gl.DrawArrays(gl::TRIANGLES, 0, 6);
                     self.gl.BindVertexArray(self.vao);

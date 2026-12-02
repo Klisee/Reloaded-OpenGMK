@@ -1626,7 +1626,7 @@ pub fn android_entry(app: AndroidApp) {
         }
         // The pump keeps running when the game thread is stuck, so it can also drive the no-audio
         // timeout; the first sound is picked up here as soon as the audio callback sets the flag.
-        crate::game_ready::poll(crate::game::audio::sound_started());
+        crate::game_ready::poll(crate::game_ready::is_ready_to_show());
         if resumed && surface_retry.elapsed() >= Duration::from_millis(100) {
             surface_retry = Instant::now();
             if let Some(window) = game_app.native_window() {

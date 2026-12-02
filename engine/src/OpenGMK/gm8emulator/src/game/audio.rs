@@ -3,6 +3,7 @@ pub mod midi;
 mod aaudio;
 mod mixer;
 mod mp3;
+pub(crate) mod vhs;
 
 use serde::{Deserialize, Serialize};
 use std::{
@@ -71,11 +72,15 @@ pub struct GbAudioSettings {
     /// Target sample rate of the sample-and-hold stage, in Hz.
     pub sample_rate: u32,
     pub mono: bool,
+    /// Si el paso lo-fi de la Game Boy está activo.
+    pub lofi: bool,
+    /// Fuerza del sonido de cinta VHS, de 0 (apagado) a 1.
+    pub vhs: f32,
 }
 
 impl Default for GbAudioSettings {
     fn default() -> Self {
-        Self { bits: 6, sample_rate: 8000, mono: true }
+        Self { bits: 6, sample_rate: 8000, mono: true, lofi: false, vhs: 0.0 }
     }
 }
 
@@ -85,6 +90,8 @@ pub struct GbAudioParams {
     bits: AtomicU32,
     sample_rate: AtomicU32,
     mono: AtomicBool,
+    /// Fuerza de la cinta VHS (los bits de un f32); 0 la apaga.
+    vhs: AtomicU32,
 }
 
 impl Default for GbAudioParams {
@@ -94,6 +101,7 @@ impl Default for GbAudioParams {
             bits: AtomicU32::new(6),
             sample_rate: AtomicU32::new(8000),
             mono: AtomicBool::new(true),
+            vhs: AtomicU32::new(0.0f32.to_bits()),
         }
     }
 }
@@ -104,10 +112,17 @@ impl GbAudioParams {
             self.bits.store(settings.bits.clamp(4, 12), Ordering::Release);
             self.sample_rate.store(settings.sample_rate.clamp(4000, 48000), Ordering::Release);
             self.mono.store(settings.mono, Ordering::Release);
-            self.enabled.store(true, Ordering::Release);
+            self.enabled.store(settings.lofi, Ordering::Release);
+            self.vhs.store(settings.vhs.clamp(0.0, 1.0).to_bits(), Ordering::Release);
         } else {
             self.enabled.store(false, Ordering::Release);
+            self.vhs.store(0.0f32.to_bits(), Ordering::Release);
         }
+    }
+
+    /// La fuerza del sonido de cinta VHS; 0 si no hay ninguna.
+    pub fn vhs_strength(&self) -> f32 {
+        f32::from_bits(self.vhs.load(Ordering::Acquire))
     }
 }
 
@@ -404,7 +419,12 @@ impl AudioManager {
     pub fn set_gb_audio(&self, settings: Option<GbAudioSettings>) {
         self.gb_audio.set(settings);
         if let Some(settings) = settings {
-            eprintln!("[gb-audio] activo: {} bits, {} Hz, mono={}", settings.bits, settings.sample_rate, settings.mono);
+            if settings.lofi {
+                eprintln!("[gb-audio] activo: {} bits, {} Hz, mono={}", settings.bits, settings.sample_rate, settings.mono);
+            }
+            if settings.vhs > 0.0 {
+                eprintln!("[vhs-audio] activo: fuerza {}", settings.vhs);
+            }
         }
     }
 

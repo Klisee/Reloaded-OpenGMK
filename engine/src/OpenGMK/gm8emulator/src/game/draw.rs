@@ -607,7 +607,7 @@ impl Game {
         self.renderer.set_write_depth(false);
         self.renderer.set_alpha_blending(true);
         self.renderer.set_blend_mode(BlendType::SrcAlpha, BlendType::InvSrcAlpha);
-        self.renderer.draw_roundrect(x1 as f64, y1 as f64, x2 as f64, y2 as f64, 0, 0, 0.94, false);
+        self.renderer.draw_roundrect(x1 as f64, y1 as f64, x2 as f64, y2 as f64, 0, 0, 1.0, false);
         self.renderer.draw_roundrect(x1 as f64, y1 as f64, x2 as f64, y2 as f64, 0xffffff, 0xffffff, 0.45, true);
         let center = f64::from(x1 + x2) * 0.5;
         self.draw_colour = Colour::new(1.0, 1.0, 1.0);
@@ -627,7 +627,8 @@ impl Game {
         let pages = self.mods_menu_page_count();
         let page = self.mods_menu_page.min(pages - 1);
         let lines: Vec<String> = entries.into_iter().map(|(_, text)| text).collect();
-        for (index, line) in lines.iter().skip(page * Self::MODS_PER_PAGE).take(Self::MODS_PER_PAGE).enumerate() {
+        let per_page = self.mods_per_page();
+        for (index, line) in lines.iter().skip(page * per_page).take(per_page).enumerate() {
             let (rx1, ry1, rx2, ry2) = self.mods_menu_row(index);
             let hovered = mouse_x >= rx1 && mouse_x <= rx2 && mouse_y >= ry1 && mouse_y <= ry2;
             if hovered {
@@ -650,7 +651,7 @@ impl Game {
             self.draw_string(
                 Real::from(center),
                 Real::from(f64::from(ry1) + 2.0),
-                gml::String::from(line.as_str()),
+                self.menu_text(line.as_str()),
                 None,
                 None,
                 Real::from(1.0),
@@ -665,7 +666,7 @@ impl Game {
             self.draw_string(
                 Real::from(center),
                 Real::from(f64::from(y1) + 40.0),
-                gml::String::from(if self.mods_english() { "No shaders installed" } else { "No hay shaders instalados" }),
+                self.menu_text(self.mods_lang().pick("No hay shaders instalados", "No shaders installed", "Nenhum shader instalado")),
                 None,
                 None,
                 Real::from(1.0),
@@ -699,7 +700,7 @@ impl Game {
             self.draw_colour = Colour::new(0.75, 0.75, 0.75);
             self.draw_string(
                 Real::from(center),
-                Real::from(f64::from(self.mods_menu_panel().3) - 38.0),
+                Real::from(f64::from(self.mods_menu_panel().3) - 48.0),
                 gml::String::from(format!("{}/{}", page + 1, pages).as_str()),
                 None,
                 None,
@@ -732,7 +733,7 @@ impl Game {
         self.draw_string(
             Real::from(center),
             Real::from(f64::from(cy1) + 2.0),
-            gml::String::from(if self.mods_english() { "Back" } else { "Volver" }),
+            self.menu_text(self.mods_lang().pick("Volver", "Back", "Voltar")),
             None,
             None,
             Real::from(1.0),

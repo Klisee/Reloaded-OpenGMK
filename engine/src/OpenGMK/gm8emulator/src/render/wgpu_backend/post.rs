@@ -31,6 +31,31 @@ pub struct PostUniform {
     pub fx: [f32; 4],
     /// color GBA, reservado
     pub fx2: [f32; 4],
+    /// inversion, niveles de posterizado, tamano del mosaico, contraste
+    pub fx3: [f32; 4],
+    /// giro de tono, temperatura, contorno, enfoque
+    pub fx4: [f32; 4],
+    /// fuerza del monocromo y su color (r, g, b)
+    pub fx5: [f32; 4],
+    /// tramado, temblor, fotograma, reservado
+    pub fx6: [f32; 4],
+    /// duotono: fuerza y color oscuro (r, g, b)
+    pub fx7: [f32; 4],
+    /// duotono: color claro (r, g, b) y semitono
+    pub fx8: [f32; 4],
+    /// relieve, entrelazado, color corrido, glitch
+    pub fx9: [f32; 4],
+    /// ondas, solarizado, gamma, cambio de canales
+    pub fx10: [f32; 4],
+    /// termico, maqueta, cinta VHS, reservado
+    pub fx11: [f32; 4],
+}
+
+/// Contador de fotogramas que mueve el temblor de cinta. Da la vuelta pronto para no perder
+/// precision en un f32.
+fn next_frame() -> f32 {
+    static FRAME: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    (FRAME.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 4096) as f32
 }
 
 impl PostUniform {
@@ -44,6 +69,15 @@ impl PostUniform {
         misc: [0.0; 4],
         fx: [0.0; 4],
         fx2: [0.0; 4],
+        fx3: [0.0; 4],
+        fx4: [0.0; 4],
+        fx5: [0.0; 4],
+        fx6: [0.0; 4],
+        fx7: [0.0; 4],
+        fx8: [0.0; 4],
+        fx9: [0.0; 4],
+        fx10: [0.0; 4],
+        fx11: [0.0; 4],
     };
 
     /// Construye los ajustes a partir de lo que dejo el mod activo.
@@ -60,6 +94,15 @@ impl PostUniform {
             misc: [if invert { 1.0 } else { 0.0 }, width, height, 0.0],
             fx: [crt.filter, crt.grid, crt.gray, crt.sepia],
             fx2: [crt.gba, 0.0, 0.0, 0.0],
+            fx3: [crt.invert, crt.posterize, crt.pixelate, crt.contrast],
+            fx4: [crt.hue, crt.temperature, crt.edge, crt.sharpen],
+            fx5: [crt.tint, crt.tint_r, crt.tint_g, crt.tint_b],
+            fx6: [crt.dither, crt.wobble, next_frame(), 0.0],
+            fx7: [crt.duo, crt.dark_r, crt.dark_g, crt.dark_b],
+            fx8: [crt.light_r, crt.light_g, crt.light_b, crt.halftone],
+            fx9: [crt.emboss, crt.interlace, crt.bleed, crt.glitch],
+            fx10: [crt.wave, crt.solarize, crt.gamma, crt.swap],
+            fx11: [crt.heatmap, crt.tilt, crt.vhs, 0.0],
         }
     }
 
@@ -71,6 +114,16 @@ impl PostUniform {
             && self.gb_a[0] == 0.0
             && self.fx == [0.0; 4]
             && self.fx2 == [0.0; 4]
+            && self.fx3 == [0.0; 4]
+            && self.fx4 == [0.0; 4]
+            && self.fx5 == [0.0; 4]
+            && self.fx6[0] == 0.0
+            && self.fx6[1] == 0.0
+            && self.fx7 == [0.0; 4]
+            && self.fx8 == [0.0; 4]
+            && self.fx9 == [0.0; 4]
+            && self.fx10 == [0.0; 4]
+            && self.fx11 == [0.0; 4]
     }
 }
 
@@ -89,6 +142,15 @@ struct Post {
     misc: vec4<f32>,
     fx: vec4<f32>,
     fx2: vec4<f32>,
+    fx3: vec4<f32>,
+    fx4: vec4<f32>,
+    fx5: vec4<f32>,
+    fx6: vec4<f32>,
+    fx7: vec4<f32>,
+    fx8: vec4<f32>,
+    fx9: vec4<f32>,
+    fx10: vec4<f32>,
+    fx11: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> blit: Blit;
@@ -167,6 +229,52 @@ fn bilinear_at(texel_pos: vec2<f32>, size: vec2<i32>) -> vec3<f32> {
     return mix(a, b, f.y);
 }
 
+fn floor_div(a: i32, n: i32) -> i32 {
+    return i32(floor(f32(a) / f32(n)));
+}
+
+// EPX de un pixel de la fuente: dir elige el cuarto (esquina) del pixel que se calcula.
+fn epx_src(p: vec2<i32>, dir: vec2<i32>, size: vec2<i32>) -> vec3<f32> {
+    let c = fetch_px(p, size);
+    let h = fetch_px(p + vec2<i32>(dir.x, 0), size);
+    let v = fetch_px(p + vec2<i32>(0, dir.y), size);
+    let h_opposite = fetch_px(p - vec2<i32>(dir.x, 0), size);
+    let v_opposite = fetch_px(p - vec2<i32>(0, dir.y), size);
+    if (all(h == v) && !all(h == v_opposite) && !all(v == h_opposite)) {
+        return v;
+    }
+    return c;
+}
+
+// Imagen ampliada x2 con EPX, leida en la coordenada entera q de la imagen grande.
+fn level2(q: vec2<i32>, size: vec2<i32>) -> vec3<f32> {
+    let p = vec2<i32>(floor_div(q.x, 2), floor_div(q.y, 2));
+    let s = q - p * 2;
+    var dir = vec2<i32>(1, 1);
+    if (s.x == 0) { dir.x = -1; }
+    if (s.y == 0) { dir.y = -1; }
+    return epx_src(p, dir, size);
+}
+
+// Scale4x: Scale2x aplicado dos veces. La segunda pasada lee la imagen x2 que da la primera.
+fn scale4x_at(texel_pos: vec2<f32>, size: vec2<i32>) -> vec3<f32> {
+    let big = texel_pos * 2.0;
+    let q = vec2<i32>(floor(big));
+    let sub = fract(big);
+    var dir = vec2<i32>(1, 1);
+    if (sub.x < 0.5) { dir.x = -1; }
+    if (sub.y < 0.5) { dir.y = -1; }
+    let c = level2(q, size);
+    let h = level2(q + vec2<i32>(dir.x, 0), size);
+    let v = level2(q + vec2<i32>(0, dir.y), size);
+    let h_opposite = level2(q - vec2<i32>(dir.x, 0), size);
+    let v_opposite = level2(q - vec2<i32>(0, dir.y), size);
+    if (all(h == v) && !all(h == v_opposite) && !all(v == h_opposite)) {
+        return v;
+    }
+    return c;
+}
+
 // Lee la escena aplicando el filtro de escalado. px son los pixeles del juego que caben en un
 // pixel de la ventana (el derivado de la posicion en texels): de ahi sale cuanto se amplia.
 fn sample_src(uv: vec2<f32>, px: vec2<f32>) -> vec3<f32> {
@@ -187,6 +295,9 @@ fn sample_src(uv: vec2<f32>, px: vec2<f32>) -> vec3<f32> {
         let snapped = (centre - clamp(centre, -region, region)) * up + vec2<f32>(0.5, 0.5);
         return bilinear_at(floor(texel_pos) + snapped, size);
     }
+    if (mode == 4) {
+        return scale4x_at(texel_pos, size);
+    }
     // Scale2x (EPX): cada pixel se parte en cuatro y un cuarto toma el color del vecino vertical
     // si este coincide con el vecino horizontal de su lado y ninguno coincide con el opuesto.
     let p = vec2<i32>(floor(texel_pos));
@@ -194,15 +305,25 @@ fn sample_src(uv: vec2<f32>, px: vec2<f32>) -> vec3<f32> {
     var dir = vec2<i32>(1, 1);
     if (sub.x < 0.5) { dir.x = -1; }
     if (sub.y < 0.5) { dir.y = -1; }
-    let centre_px = fetch_px(p, size);
-    let h = fetch_px(p + vec2<i32>(dir.x, 0), size);
-    let v = fetch_px(p + vec2<i32>(0, dir.y), size);
-    let h_opposite = fetch_px(p - vec2<i32>(dir.x, 0), size);
-    let v_opposite = fetch_px(p - vec2<i32>(0, dir.y), size);
-    if (all(h == v) && !all(h == v_opposite) && !all(v == h_opposite)) {
-        return v;
-    }
-    return centre_px;
+    return epx_src(p, dir, size);
+}
+
+// Gira el tono alrededor del eje gris. turns va de 0 a 1.
+fn hue_rotate(c: vec3<f32>, turns: f32) -> vec3<f32> {
+    let angle = turns * 6.28318530;
+    let cs = cos(angle);
+    let sn = sin(angle);
+    let k = vec3<f32>(0.57735027, 0.57735027, 0.57735027);
+    return c * cs + cross(k, c) * sn + k * dot(k, c) * (1.0 - cs);
+}
+
+// Colores de camara termica: azul oscuro, azul, verde, amarillo y rojo.
+fn heat_map(t: f32) -> vec3<f32> {
+    let x = clamp(t, 0.0, 1.0) * 4.0;
+    if (x < 1.0) { return mix(vec3<f32>(0.0, 0.0, 0.25), vec3<f32>(0.0, 0.45, 1.0), x); }
+    if (x < 2.0) { return mix(vec3<f32>(0.0, 0.45, 1.0), vec3<f32>(0.15, 1.0, 0.25), x - 1.0); }
+    if (x < 3.0) { return mix(vec3<f32>(0.15, 1.0, 0.25), vec3<f32>(1.0, 0.95, 0.0), x - 2.0); }
+    return mix(vec3<f32>(1.0, 0.95, 0.0), vec3<f32>(1.0, 0.15, 0.1), x - 3.0);
 }
 
 fn sample_rgb(uv: vec2<f32>, offset: vec2<f32>, px: vec2<f32>, aberration: f32) -> vec3<f32> {
@@ -239,17 +360,55 @@ fn fs(input: VsOut) -> @location(0) vec4<f32> {
     // Se calcula antes de cualquier salida anticipada: las derivadas piden flujo uniforme.
     let px = fwidth(uv * vec2<f32>(textureDimensions(source)));
     let centred = uv * 2.0 - 1.0;
-    let curved = centred * (1.0 + curvature * dot(centred, centred)) * 0.5 + 0.5;
+    let curved_base = centred * (1.0 + curvature * dot(centred, centred)) * 0.5 + 0.5;
 
-    let box = (curved - vec2<f32>(0.5, 0.5)) * 2.0;
+    let box = (curved_base - vec2<f32>(0.5, 0.5)) * 2.0;
     let inner = abs(box) - (1.0 - corner);
     let edge = length(max(inner, vec2<f32>(0.0, 0.0))) + min(max(inner.x, inner.y), 0.0) - corner;
-    if (curved.x < 0.0 || curved.x > 1.0 || curved.y < 0.0 || curved.y > 1.0 || edge > 0.0) {
+    if (curved_base.x < 0.0 || curved_base.x > 1.0 || curved_base.y < 0.0 || curved_base.y > 1.0 || edge > 0.0) {
         return vec4<f32>(0.0, 0.0, 0.0, 1.0);
     }
 
     let scene_size = vec2<f32>(textureDimensions(source));
     let texel = 1.0 / scene_size;
+    // Temblor de cinta y mosaico mueven el punto de lectura antes de muestrear nada.
+    var curved = curved_base;
+    if (post.fx6.y > 0.0) {
+        let row = floor(curved.y * scene_size.y);
+        let jitter = sin(row * 0.9 + post.fx6.z * 0.35) * 0.6 + (noise_at(vec2<f32>(row, floor(post.fx6.z * 0.5))) - 0.5);
+        curved.x += jitter * post.fx6.y * texel.x * 2.0;
+    }
+    if (post.fx11.z > 0.0) {
+        // Cinta VHS: cada linea tiembla un poco, la parte de abajo (cabezales) se desgarra y una
+        // banda de seguimiento sube y baja por la imagen deformandola.
+        let v = clamp(post.fx11.z, 0.0, 1.0);
+        let tick = floor(post.fx6.z * 0.5);
+        let row = floor(curved.y * scene_size.y);
+        var dx = (noise_at(vec2<f32>(row, tick)) - 0.5) * 0.35;
+        let bottom = smoothstep(0.93, 1.0, uv.y);
+        dx += bottom * (sin(row * 1.7 + post.fx6.z * 0.6) * 3.0 + (noise_at(vec2<f32>(row, tick + 5.0)) - 0.5) * 6.0);
+        let bar = fract(post.fx6.z * 0.0035);
+        let near = 1.0 - smoothstep(0.0, 0.06, abs(uv.y - bar));
+        dx += near * sin(row * 0.9 + post.fx6.z) * 2.5;
+        curved.x += dx * v * texel.x;
+    }
+    if (post.fx10.x > 0.0) {
+        let phase = post.fx6.z * 0.15;
+        curved.x += sin(curved.y * scene_size.y * 0.35 + phase) * post.fx10.x * texel.x * 3.0;
+        curved.y += sin(curved.x * scene_size.x * 0.25 + phase * 0.8) * post.fx10.x * texel.y * 1.5;
+    }
+    if (post.fx9.w > 0.0) {
+        let tick = floor(post.fx6.z * 0.25);
+        let band = floor(curved.y * scene_size.y / 12.0);
+        let hit = noise_at(vec2<f32>(band, tick));
+        if (hit > 1.0 - post.fx9.w * 0.35) {
+            curved.x += (noise_at(vec2<f32>(band + 7.0, tick)) - 0.5) * post.fx9.w * texel.x * 40.0;
+        }
+    }
+    if (post.fx3.z > 0.5) {
+        let cell = post.fx3.z;
+        curved = (floor(curved * scene_size / cell) + vec2<f32>(0.5, 0.5)) * cell / scene_size;
+    }
     let shift = (curved - vec2<f32>(0.5, 0.5)) * aberration;
     var colour = sample_rgb(curved, shift, px, aberration);
 
@@ -260,6 +419,69 @@ fn fs(input: VsOut) -> @location(0) vec4<f32> {
         soft += sample_src(curved + vec2<f32>(0.0, step_size.y), px);
         soft += sample_src(curved - vec2<f32>(0.0, step_size.y), px);
         colour = mix(colour, soft * 0.25, clamp(blur, 0.0, 1.0) * 0.35);
+    }
+
+    if (post.fx11.z > 0.0) {
+        let v = clamp(post.fx11.z, 0.0, 1.0);
+        let tick = floor(post.fx6.z * 0.5);
+        let row = floor(curved.y * scene_size.y);
+        let weights = vec3<f32>(0.299, 0.587, 0.114);
+        // La luminancia llega algo blanda en horizontal.
+        let soft = sample_src(curved - vec2<f32>(texel.x, 0.0), px) * 0.25 + colour * 0.5 + sample_src(curved + vec2<f32>(texel.x, 0.0), px) * 0.25;
+        let luma = dot(soft, weights);
+        // El color (croma) tiene mucha menos resolucion que la luminancia y llega retrasado: se
+        // promedia en un tramo ancho y corrido a la derecha.
+        var chroma = vec3<f32>(0.0, 0.0, 0.0);
+        for (var k = 0; k < 5; k = k + 1) {
+            let offset = (f32(k) - 2.0) * 1.8 + 2.5;
+            chroma += sample_src(curved + vec2<f32>(offset * texel.x, 0.0), px);
+        }
+        chroma = chroma / 5.0;
+        let ci = dot(chroma, vec3<f32>(0.596, -0.274, -0.322)) * 0.82;
+        let cq = dot(chroma, vec3<f32>(0.211, -0.523, 0.312)) * 0.82;
+        var signal = vec3<f32>(luma + 0.956 * ci + 0.621 * cq, luma - 0.272 * ci - 0.647 * cq, luma - 1.106 * ci + 1.703 * cq);
+        // Cinta gastada: negros levantados y blancos apagados.
+        signal = signal * 0.9 + vec3<f32>(0.035, 0.035, 0.035);
+        // Ruido de linea: cada fila varia un poco de brillo.
+        signal += vec3<f32>((noise_at(vec2<f32>(row, tick)) - 0.5) * 0.06);
+        // Banda de seguimiento: nieve que sube y baja.
+        let bar = fract(post.fx6.z * 0.0035);
+        let in_bar = 1.0 - smoothstep(0.0, 0.05, abs(uv.y - bar));
+        let snow = vec3<f32>(noise_at(vec2<f32>(input.pos.x * 0.5, row + tick)));
+        signal = mix(signal, snow * 0.6 + signal * 0.4, in_bar * 0.55);
+        // Ruido de cabezales al pie de la imagen.
+        let bottom = smoothstep(0.94, 1.0, uv.y);
+        signal = mix(signal, vec3<f32>(noise_at(vec2<f32>(input.pos.x * 0.7, row + tick))), bottom * 0.5);
+        // Salpicaduras blancas ocasionales.
+        if (noise_at(vec2<f32>(floor(input.pos.x / 6.0), row + tick * 13.0)) > 0.9988) {
+            signal = vec3<f32>(0.92, 0.92, 0.92);
+        }
+        signal += vec3<f32>((noise_at(input.pos.xy + vec2<f32>(tick * 17.0, 0.0)) - 0.5) * 0.05);
+        colour = mix(colour, signal, v);
+    }
+    // Color corrido en horizontal, como una senal de video antigua.
+    if (post.fx9.z > 0.0) {
+        let left = sample_src(curved - vec2<f32>(texel.x * 1.5, 0.0), px);
+        let right = sample_src(curved + vec2<f32>(texel.x * 1.5, 0.0), px);
+        let avg = (left + colour + right) / 3.0;
+        let bled = vec3<f32>(dot(colour, vec3<f32>(0.299, 0.587, 0.114))) + (avg - vec3<f32>(dot(avg, vec3<f32>(0.299, 0.587, 0.114))));
+        colour = mix(colour, bled, clamp(post.fx9.z, 0.0, 1.0));
+    }
+    // Maqueta: el centro queda nitido y arriba y abajo se desenfocan.
+    if (post.fx11.y > 0.0) {
+        let amount = clamp(post.fx11.y, 0.0, 1.0) * smoothstep(0.12, 0.85, abs(centred.y));
+        if (amount > 0.0) {
+            let radius = texel * (1.0 + amount * 4.0);
+            var soft = sample_src(curved + vec2<f32>(radius.x, 0.0), px);
+            soft += sample_src(curved - vec2<f32>(radius.x, 0.0), px);
+            soft += sample_src(curved + vec2<f32>(0.0, radius.y), px);
+            soft += sample_src(curved - vec2<f32>(0.0, radius.y), px);
+            soft += sample_src(curved + radius, px);
+            soft += sample_src(curved - radius, px);
+            soft += sample_src(curved + vec2<f32>(radius.x, -radius.y), px);
+            soft += sample_src(curved + vec2<f32>(-radius.x, radius.y), px);
+            colour = mix(colour, soft * 0.125, clamp(amount * 1.1, 0.0, 1.0));
+        }
     }
 
     let scan = 0.5 + 0.5 * sin(uv.y * scanline_count * 3.14159265);
@@ -323,6 +545,86 @@ fn fs(input: VsOut) -> @location(0) vec4<f32> {
         );
         corrected = pow(max(corrected, vec3<f32>(0.0, 0.0, 0.0)), vec3<f32>(1.0 / 2.2, 1.0 / 2.2, 1.0 / 2.2)) * 1.18;
         colour = mix(colour, corrected, clamp(post.fx2.x, 0.0, 1.0));
+    }
+
+    // Enfoque y contorno miran a los vecinos del pixel.
+    if (post.fx4.w > 0.0) {
+        var around = sample_src(curved + vec2<f32>(texel.x, 0.0), px);
+        around += sample_src(curved - vec2<f32>(texel.x, 0.0), px);
+        around += sample_src(curved + vec2<f32>(0.0, texel.y), px);
+        around += sample_src(curved - vec2<f32>(0.0, texel.y), px);
+        colour += (colour - around * 0.25) * post.fx4.w * 1.5;
+    }
+    if (post.fx4.z > 0.0) {
+        let gx = sample_src(curved + vec2<f32>(texel.x, 0.0), px) - sample_src(curved - vec2<f32>(texel.x, 0.0), px);
+        let gy = sample_src(curved + vec2<f32>(0.0, texel.y), px) - sample_src(curved - vec2<f32>(0.0, texel.y), px);
+        let strength = clamp((length(gx) + length(gy)) * 2.2, 0.0, 1.0);
+        colour *= 1.0 - strength * clamp(post.fx4.z, 0.0, 1.0);
+    }
+    if (post.fx9.x > 0.0) {
+        let diff = sample_src(curved + texel, px) - sample_src(curved - texel, px);
+        let relief = vec3<f32>(0.5 + dot(diff, vec3<f32>(0.299, 0.587, 0.114)) * 1.8);
+        colour = mix(colour, colour * 0.35 + relief * 0.65, clamp(post.fx9.x, 0.0, 1.0));
+    }
+    if (post.fx3.w != 0.0) {
+        colour = (colour - vec3<f32>(0.5, 0.5, 0.5)) * (1.0 + post.fx3.w) + vec3<f32>(0.5, 0.5, 0.5);
+    }
+    if (post.fx4.x != 0.0) {
+        colour = hue_rotate(colour, post.fx4.x);
+    }
+    if (post.fx4.y != 0.0) {
+        let t = clamp(post.fx4.y, -1.0, 1.0);
+        colour = vec3<f32>(colour.r * (1.0 + 0.28 * t), colour.g * (1.0 + 0.04 * t), colour.b * (1.0 - 0.28 * t));
+    }
+    if (post.fx5.x > 0.0) {
+        let lum = dot(colour, vec3<f32>(0.299, 0.587, 0.114));
+        colour = mix(colour, lum * post.fx5.yzw, clamp(post.fx5.x, 0.0, 1.0));
+    }
+    if (post.fx7.x > 0.0) {
+        let lum = dot(colour, vec3<f32>(0.299, 0.587, 0.114));
+        let ramp = mix(post.fx7.yzw, post.fx8.xyz, clamp(lum, 0.0, 1.0));
+        colour = mix(colour, ramp, clamp(post.fx7.x, 0.0, 1.0));
+    }
+    if (post.fx11.x > 0.0) {
+        let lum = dot(colour, vec3<f32>(0.299, 0.587, 0.114));
+        colour = mix(colour, heat_map(lum), clamp(post.fx11.x, 0.0, 1.0));
+    }
+    if (post.fx10.y > 0.0) {
+        let lum = dot(colour, vec3<f32>(0.299, 0.587, 0.114));
+        colour = mix(colour, vec3<f32>(1.0, 1.0, 1.0) - colour, smoothstep(post.fx10.y - 0.05, post.fx10.y + 0.05, lum));
+    }
+    if (post.fx10.z != 0.0) {
+        let g = max(1.0 + post.fx10.z, 0.2);
+        colour = pow(max(colour, vec3<f32>(0.0, 0.0, 0.0)), vec3<f32>(1.0 / g, 1.0 / g, 1.0 / g));
+    }
+    let swap_mode = i32(post.fx10.w + 0.5);
+    if (swap_mode == 1) { colour = colour.bgr; }
+    else if (swap_mode == 2) { colour = colour.grb; }
+    else if (swap_mode == 3) { colour = colour.gbr; }
+    else if (swap_mode == 4) { colour = colour.brg; }
+    if (post.fx8.w > 0.0) {
+        // Semitono: puntos mas grandes cuanto mas oscura es la zona, como un comic impreso.
+        let lum = dot(colour, vec3<f32>(0.299, 0.587, 0.114));
+        let cell = fract(curved * scene_size / 3.0) - vec2<f32>(0.5, 0.5);
+        let radius = (1.0 - lum) * 0.62;
+        let paper = smoothstep(radius - 0.1, radius + 0.1, length(cell));
+        let printed = mix(colour * 0.18, min(colour * 1.12 + vec3<f32>(0.04, 0.04, 0.04), vec3<f32>(1.0, 1.0, 1.0)), paper);
+        colour = mix(colour, printed, clamp(post.fx8.w, 0.0, 1.0));
+    }
+    if (post.fx3.y > 1.5) {
+        let levels = post.fx3.y - 1.0;
+        let source_px = floor(curved * scene_size);
+        let shake = (bayer4(source_px) - 0.5) * post.fx6.x / levels;
+        colour = floor((colour + vec3<f32>(shake, shake, shake)) * levels + vec3<f32>(0.5, 0.5, 0.5)) / levels;
+    }
+    if (post.fx3.x > 0.0) {
+        colour = mix(colour, vec3<f32>(1.0, 1.0, 1.0) - colour, clamp(post.fx3.x, 0.0, 1.0));
+    }
+    if (post.fx9.y > 0.0) {
+        let row = i32(floor(curved.y * scene_size.y));
+        if ((row + i32(post.fx6.z)) % 2 == 0) {
+            colour *= 1.0 - clamp(post.fx9.y, 0.0, 1.0) * 0.5;
+        }
     }
 
     let grain = noise_at(input.pos.xy + vec2<f32>(post.misc.y, post.misc.z));

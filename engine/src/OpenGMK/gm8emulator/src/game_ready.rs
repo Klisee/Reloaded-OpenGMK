@@ -68,6 +68,51 @@ pub enum GameReadyState {
     Destroyed,
 }
 
+/// How long the copyright screen may be up without a sound before the launcher steps aside anyway.
+/// The first sound normally comes with that screen and wins; this is only for when there is none
+/// (audio turned off in the game, a fresh install, no output device).
+const INTRO_GRACE: Duration = Duration::from_secs(1);
+
+/// When the copyright screen (the game's intro room) was loaded, and whether the title menu
+/// followed. The title is a second fallback in case the intro room is skipped.
+static INTRO_AT: Mutex<Option<Instant>> = Mutex::new(None);
+static TITLE_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Called when the intro room (the copyright screen) is loaded.
+pub fn intro_shown() {
+    let mut at = INTRO_AT.lock().unwrap_or_else(|p| p.into_inner());
+    if at.is_none() {
+        *at = Some(Instant::now());
+    }
+}
+
+/// Called when the title room is loaded.
+pub fn title_shown() {
+    TITLE_SHOWN.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[allow(dead_code)]
+fn reset_progress() {
+    *INTRO_AT.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    TITLE_SHOWN.store(false, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether the game has shown its copyright screen for [`INTRO_GRACE`], or got to the title.
+#[allow(dead_code)]
+fn is_visible_long_enough() -> bool {
+    if TITLE_SHOWN.load(std::sync::atomic::Ordering::Relaxed) {
+        return true
+    }
+    INTRO_AT.lock().unwrap_or_else(|p| p.into_inner()).is_some_and(|at| at.elapsed() >= INTRO_GRACE)
+}
+
+/// What the launcher waits for: the first sound, which comes with the copyright screen, or, when
+/// there is no sound, the copyright screen having been up for a moment.
+#[cfg(target_os = "android")]
+pub fn is_ready_to_show() -> bool {
+    crate::game::audio::sound_started() || is_visible_long_enough()
+}
+
 /// The callback run once when the game is ready (or failed).
 pub type GameReadyListener = Box<dyn FnOnce(GameReadyEvent) + Send + 'static>;
 
@@ -198,6 +243,7 @@ mod android {
     /// installs the listener the launcher sees.
     pub fn start_session() {
         remove_stale_marker();
+        reset_progress();
         let signal = signal();
         signal.reset(Instant::now());
         signal.on_ready(Box::new(notify));

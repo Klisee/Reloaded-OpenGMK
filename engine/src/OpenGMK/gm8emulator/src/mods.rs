@@ -20,16 +20,66 @@ const BUILTIN: &[(&str, &str)] = &[
     ("scanlines", include_str!("../../../../shaders/mods/scanlines/mod.ini")),
     ("sepia", include_str!("../../../../shaders/mods/sepia/mod.ini")),
     ("sharp", include_str!("../../../../shaders/mods/sharp/mod.ini")),
+    ("invert", include_str!("../../../../shaders/mods/invert/mod.ini")),
+    ("poster", include_str!("../../../../shaders/mods/poster/mod.ini")),
+    ("mosaic", include_str!("../../../../shaders/mods/mosaic/mod.ini")),
+    ("contrast", include_str!("../../../../shaders/mods/contrast/mod.ini")),
+    ("vivid", include_str!("../../../../shaders/mods/vivid/mod.ini")),
+    ("cold", include_str!("../../../../shaders/mods/cold/mod.ini")),
+    ("warm", include_str!("../../../../shaders/mods/warm/mod.ini")),
+    ("phosphor", include_str!("../../../../shaders/mods/phosphor/mod.ini")),
+    ("amber", include_str!("../../../../shaders/mods/amber/mod.ini")),
+    ("night", include_str!("../../../../shaders/mods/night/mod.ini")),
+    ("vapor", include_str!("../../../../shaders/mods/vapor/mod.ini")),
+    ("outline", include_str!("../../../../shaders/mods/outline/mod.ini")),
+    ("sharpen", include_str!("../../../../shaders/mods/sharpen/mod.ini")),
+    ("vhs", include_str!("../../../../shaders/mods/vhs/mod.ini")),
+    ("dither", include_str!("../../../../shaders/mods/dither/mod.ini")),
+    ("scale4x", include_str!("../../../../shaders/mods/scale4x/mod.ini")),
+    ("gbc", include_str!("../../../../shaders/mods/gbc/mod.ini")),
+    ("blur", include_str!("../../../../shaders/mods/blur/mod.ini")),
+    ("duo_teal", include_str!("../../../../shaders/mods/duo_teal/mod.ini")),
+    ("duo_sunset", include_str!("../../../../shaders/mods/duo_sunset/mod.ini")),
+    ("duo_ice", include_str!("../../../../shaders/mods/duo_ice/mod.ini")),
+    ("duo_forest", include_str!("../../../../shaders/mods/duo_forest/mod.ini")),
+    ("duo_candy", include_str!("../../../../shaders/mods/duo_candy/mod.ini")),
+    ("cyberpunk", include_str!("../../../../shaders/mods/cyberpunk/mod.ini")),
+    ("toxic", include_str!("../../../../shaders/mods/toxic/mod.ini")),
+    ("halftone", include_str!("../../../../shaders/mods/halftone/mod.ini")),
+    ("emboss", include_str!("../../../../shaders/mods/emboss/mod.ini")),
+    ("interlace", include_str!("../../../../shaders/mods/interlace/mod.ini")),
+    ("ntsc", include_str!("../../../../shaders/mods/ntsc/mod.ini")),
+    ("glitch", include_str!("../../../../shaders/mods/glitch/mod.ini")),
+    ("water", include_str!("../../../../shaders/mods/water/mod.ini")),
+    ("heat", include_str!("../../../../shaders/mods/heat/mod.ini")),
+    ("solarize", include_str!("../../../../shaders/mods/solarize/mod.ini")),
+    ("shadows", include_str!("../../../../shaders/mods/shadows/mod.ini")),
+    ("moody", include_str!("../../../../shaders/mods/moody/mod.ini")),
+    ("swap_rb", include_str!("../../../../shaders/mods/swap_rb/mod.ini")),
+    ("swap_rotate", include_str!("../../../../shaders/mods/swap_rotate/mod.ini")),
+    ("miniature", include_str!("../../../../shaders/mods/miniature/mod.ini")),
+    ("silent", include_str!("../../../../shaders/mods/silent/mod.ini")),
+    ("noir", include_str!("../../../../shaders/mods/noir/mod.ini")),
+    ("arcade", include_str!("../../../../shaders/mods/arcade/mod.ini")),
+    ("palette8", include_str!("../../../../shaders/mods/palette8/mod.ini")),
 ];
 
 /// Claves que se completan en un `mod.ini` ya instalado si le faltan: los textos en inglés llegaron
 /// después de los primeros manifiestos, y los de los demás ajustes no se tocan nunca.
-const BACKFILL_KEYS: &[&str] = &["name_en", "description_en"];
+const BACKFILL_KEYS: &[&str] = &["name_en", "description_en", "name_pt", "description_pt"];
+
+/// Shaders que se incluyeron antes y ya no: se borran de la carpeta del juego al arrancar para que no
+/// queden en la lista sin hacer nada.
+const OBSOLETE: &[&str] = &["scale6x"];
 
 fn install_builtin(mods_dir: &Path) {
+    for id in OBSOLETE {
+        let _ = fs::remove_dir_all(mods_dir.join(id));
+    }
     for (id, text) in BUILTIN {
         let manifest = mods_dir.join(id).join("mod.ini");
         if manifest.is_file() {
+            refresh_manifest(&manifest, text);
             backfill_manifest(&manifest, text);
             continue;
         }
@@ -40,6 +90,27 @@ fn install_builtin(mods_dir: &Path) {
             eprintln!("[shaders] no se pudo instalar {id}: {err}");
         }
     }
+}
+
+/// El número de revisión de un manifiesto (`rev`); sin él, 0.
+fn manifest_rev(text: &str) -> u32 {
+    manifest_pairs(text).find(|(k, _)| k == "rev").and_then(|(_, v)| v.parse().ok()).unwrap_or(0)
+}
+
+/// Si el manifiesto incluido es de una revisión más nueva que el instalado, lo sustituye. Lo único que
+/// se conserva del instalado es el interruptor (`enabled`) y cuándo se activó (`order`).
+fn refresh_manifest(manifest: &Path, builtin: &str) {
+    let Ok(current) = fs::read_to_string(manifest) else { return };
+    if manifest_rev(builtin) <= manifest_rev(&current) {
+        return;
+    }
+    let mut text = builtin.to_string();
+    for (key, value) in manifest_pairs(&current) {
+        if key == "enabled" || key == "order" {
+            text = set_manifest_key(&text, &key, &value);
+        }
+    }
+    let _ = fs::write(manifest, text);
 }
 
 /// Añade al manifiesto instalado las claves de [`BACKFILL_KEYS`] que tiene el incluido y a él le
@@ -67,10 +138,32 @@ fn backfill_manifest(manifest: &Path, builtin: &str) {
     let _ = fs::write(manifest, text);
 }
 
-/// Si el juego está en inglés: el launcher escribe `1` en `data/text/config.ini` para inglés y `0`
-/// para español. El menú de shaders sigue el mismo idioma.
-pub fn is_english(root: &Path) -> bool {
-    fs::read_to_string(root.join("data/text/config.ini")).is_ok_and(|text| text.trim() == "1")
+/// Idioma del juego. El launcher escribe en `data/text/config.ini` la posición del idioma en
+/// `data/text/lan.txt`: `0` español, `1` inglés y `2` portugués. El menú de shaders sigue el mismo idioma.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lang {
+    Es,
+    En,
+    Pt,
+}
+
+impl Lang {
+    /// Elige el texto que corresponde a este idioma.
+    pub fn pick<'a>(self, es: &'a str, en: &'a str, pt: &'a str) -> &'a str {
+        match self {
+            Lang::Es => es,
+            Lang::En => en,
+            Lang::Pt => pt,
+        }
+    }
+}
+
+pub fn game_language(root: &Path) -> Lang {
+    match fs::read_to_string(root.join("data/text/config.ini")).as_deref().map(str::trim) {
+        Ok("1") => Lang::En,
+        Ok("2") => Lang::Pt,
+        _ => Lang::Es,
+    }
 }
 
 /// Una línea de `mods/menu.txt`: el id, un tabulador y el texto que se enseña en el menú.
@@ -100,7 +193,10 @@ pub fn prepare(game_directory: &str) {
 fn try_prepare(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let mods_dir = root.join("mods");
     install_builtin(&mods_dir);
-    let english = is_english(root);
+    for off in enforce_limit(root) {
+        eprintln!("[shaders] limite de {MAX_ACTIVE}: se apaga {off}");
+    }
+    let lang = game_language(root);
 
     let master_enabled = master_enabled(root);
     let mut mods = Vec::new();
@@ -114,7 +210,7 @@ fn try_prepare(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
         if !manifest.is_file() {
             continue;
         }
-        let (name, enabled) = parse_manifest(&manifest, english);
+        let (name, enabled) = parse_manifest(&manifest, lang);
         mods.push(ModEntry {
             id: entry.file_name().to_string_lossy().to_string(),
             name,
@@ -167,8 +263,12 @@ pub fn crt_settings(root: &Path) -> Option<CrtSettings> {
         .collect();
     ids.sort_by_key(|entry| entry.file_name());
 
+    let allowed = active_ids(root);
     let mut merged: Option<CrtSettings> = None;
     for entry in ids {
+        if !allowed.contains(&entry.file_name().to_string_lossy().into_owned()) {
+            continue;
+        }
         let path = entry.path();
         let Ok(text) = fs::read_to_string(path.join("mod.ini")) else { continue };
         let mut enabled = true;
@@ -227,17 +327,77 @@ fn apply_effect_key(settings: &mut CrtSettings, key: &str, value: &str) {
         "gray" => settings.gray = number(settings.gray),
         "sepia" => settings.sepia = number(settings.sepia),
         "gba" => settings.gba = number(settings.gba),
+        "invert" => settings.invert = number(settings.invert),
+        "posterize" => settings.posterize = number(settings.posterize),
+        "pixelate" => settings.pixelate = number(settings.pixelate),
+        "contrast" => settings.contrast = number(settings.contrast),
+        "hue" => settings.hue = number(settings.hue),
+        "temperature" => settings.temperature = number(settings.temperature),
+        "edge" => settings.edge = number(settings.edge),
+        "sharpen" => settings.sharpen = number(settings.sharpen),
+        "tint" => settings.tint = number(settings.tint),
+        "tint_r" => settings.tint_r = number(settings.tint_r),
+        "tint_g" => settings.tint_g = number(settings.tint_g),
+        "tint_b" => settings.tint_b = number(settings.tint_b),
+        "dither" => settings.dither = number(settings.dither),
+        "wobble" => settings.wobble = number(settings.wobble),
+        "duo" => settings.duo = number(settings.duo),
+        "halftone" => settings.halftone = number(settings.halftone),
+        "emboss" => settings.emboss = number(settings.emboss),
+        "interlace" => settings.interlace = number(settings.interlace),
+        "bleed" => settings.bleed = number(settings.bleed),
+        "glitch" => settings.glitch = number(settings.glitch),
+        "wave" => settings.wave = number(settings.wave),
+        "solarize" => settings.solarize = number(settings.solarize),
+        "gamma" => settings.gamma = number(settings.gamma),
+        "swap" => settings.swap = number(settings.swap),
+        "heatmap" => settings.heatmap = number(settings.heatmap),
+        "tilt" => settings.tilt = number(settings.tilt),
+        "vhs" => settings.vhs = number(settings.vhs),
+        // Los colores también se pueden dar como RRGGBB.
+        "tint_color" => {
+            if let Some((r, g, b)) = parse_hex_rgb(value) {
+                settings.tint_r = r;
+                settings.tint_g = g;
+                settings.tint_b = b;
+            }
+        },
+        "duo_dark" => {
+            if let Some((r, g, b)) = parse_hex_rgb(value) {
+                settings.dark_r = r;
+                settings.dark_g = g;
+                settings.dark_b = b;
+            }
+        },
+        "duo_light" => {
+            if let Some((r, g, b)) = parse_hex_rgb(value) {
+                settings.light_r = r;
+                settings.light_g = g;
+                settings.light_b = b;
+            }
+        },
         "filter" => {
             settings.filter = match value.to_ascii_lowercase().as_str() {
                 "bilinear" | "bilineal" => 1.0,
                 "sharp" | "sharp-bilinear" | "sharp_bilinear" => 2.0,
                 "scale2x" | "epx" => 3.0,
+                "scale4x" => 4.0,
                 "nearest" | "none" | "" => 0.0,
                 other => parse_f32(other, settings.filter),
             }
         },
         _ => (),
     }
+}
+
+/// «RRGGBB» o «#RRGGBB» como tres canales de 0 a 1.
+fn parse_hex_rgb(value: &str) -> Option<(f32, f32, f32)> {
+    let hex = value.trim().trim_start_matches('#');
+    if hex.len() != 6 {
+        return None;
+    }
+    let rgb = u32::from_str_radix(hex, 16).ok()?;
+    Some((((rgb >> 16) & 0xff) as f32 / 255.0, ((rgb >> 8) & 0xff) as f32 / 255.0, (rgb & 0xff) as f32 / 255.0))
 }
 
 fn merge_effects(a: CrtSettings, b: CrtSettings) -> CrtSettings {
@@ -260,6 +420,46 @@ fn merge_effects(a: CrtSettings, b: CrtSettings) -> CrtSettings {
         gray: a.gray.max(b.gray),
         sepia: a.sepia.max(b.sepia),
         gba: a.gba.max(b.gba),
+        invert: a.invert.max(b.invert),
+        // Menos niveles es un posterizado más fuerte; 0 es «sin posterizar».
+        posterize: match (a.posterize > 0.0, b.posterize > 0.0) {
+            (true, true) => a.posterize.min(b.posterize),
+            (true, false) => a.posterize,
+            _ => b.posterize,
+        },
+        pixelate: a.pixelate.max(b.pixelate),
+        contrast: a.contrast + b.contrast,
+        hue: a.hue + b.hue,
+        temperature: (a.temperature + b.temperature).clamp(-1.0, 1.0),
+        edge: a.edge.max(b.edge),
+        sharpen: a.sharpen.max(b.sharpen),
+        tint: a.tint.max(b.tint),
+        // El color del monocromo es el del shader que más lo pide.
+        tint_r: if b.tint > a.tint { b.tint_r } else { a.tint_r },
+        tint_g: if b.tint > a.tint { b.tint_g } else { a.tint_g },
+        tint_b: if b.tint > a.tint { b.tint_b } else { a.tint_b },
+        dither: a.dither.max(b.dither),
+        wobble: a.wobble.max(b.wobble),
+        // Con dos duotonos manda el más fuerte, como con el monocromo.
+        duo: a.duo.max(b.duo),
+        dark_r: if b.duo > a.duo { b.dark_r } else { a.dark_r },
+        dark_g: if b.duo > a.duo { b.dark_g } else { a.dark_g },
+        dark_b: if b.duo > a.duo { b.dark_b } else { a.dark_b },
+        light_r: if b.duo > a.duo { b.light_r } else { a.light_r },
+        light_g: if b.duo > a.duo { b.light_g } else { a.light_g },
+        light_b: if b.duo > a.duo { b.light_b } else { a.light_b },
+        halftone: a.halftone.max(b.halftone),
+        emboss: a.emboss.max(b.emboss),
+        interlace: a.interlace.max(b.interlace),
+        bleed: a.bleed.max(b.bleed),
+        glitch: a.glitch.max(b.glitch),
+        wave: a.wave.max(b.wave),
+        solarize: a.solarize.max(b.solarize),
+        gamma: (a.gamma + b.gamma).clamp(-0.8, 3.0),
+        swap: if b.swap != 0.0 { b.swap } else { a.swap },
+        heatmap: a.heatmap.max(b.heatmap),
+        tilt: a.tilt.max(b.tilt),
+        vhs: a.vhs.max(b.vhs),
     }
 }
 
@@ -268,17 +468,18 @@ fn parse_f32(value: &str, fallback: f32) -> f32 {
 }
 
 
-/// Enables or disables a mod from inside the game. Only the manifest and the in-game menu are
-/// touched.
-pub fn set_enabled(root: &Path, id: &str, enabled: bool) -> bool {
-    let manifest = root.join("mods").join(id).join("mod.ini");
-    let Ok(text) = fs::read_to_string(&manifest) else { return false };
+/// Cuántos shaders pueden estar activos a la vez. Cada uno suma pasos al mismo shader de pantalla,
+/// y más de dos no solo se ven mal: en móviles modestos cuestan fotogramas.
+pub const MAX_ACTIVE: usize = 2;
+
+/// Pone `key=value` en un manifiesto: cambia la línea si ya está y la añade si no.
+fn set_manifest_key(text: &str, key: &str, value: &str) -> String {
     let mut out = String::new();
     let mut found = false;
     for line in text.lines() {
         let trimmed = line.trim();
-        if !found && trimmed.split_once('=').is_some_and(|(key, _)| key.trim().eq_ignore_ascii_case("enabled")) {
-            out.push_str(&format!("enabled={}\n", if enabled { 1 } else { 0 }));
+        if !found && trimmed.split_once('=').is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case(key)) {
+            out.push_str(&format!("{key}={value}\n"));
             found = true;
         } else {
             out.push_str(line);
@@ -286,10 +487,88 @@ pub fn set_enabled(root: &Path, id: &str, enabled: bool) -> bool {
         }
     }
     if !found {
-        out.push_str(&format!("enabled={}\n", if enabled { 1 } else { 0 }));
+        out.push_str(&format!("{key}={value}\n"));
+    }
+    out
+}
+
+/// Los shaders activados según su manifiesto, del más antiguo al más reciente. El `order` lo escribe
+/// el que activa un shader; los que no lo tienen (manifiestos anteriores al límite) cuentan como
+/// los más antiguos, y a igualdad manda el nombre para que el resultado sea siempre el mismo.
+fn enabled_oldest_first(root: &Path) -> Vec<(u64, String)> {
+    let mut list = Vec::new();
+    let Ok(entries) = fs::read_dir(root.join("mods")) else { return list };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let manifest = path.join("mod.ini");
+        if !path.is_dir() || !manifest.is_file() {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(&manifest) else { continue };
+        let mut enabled = true;
+        let mut order = 0u64;
+        for (key, value) in manifest_pairs(&text) {
+            match key.as_str() {
+                "enabled" => enabled = !matches!(value.to_ascii_lowercase().as_str(), "0" | "false" | "no" | "off"),
+                "order" => order = value.parse().unwrap_or(0),
+                _ => (),
+            }
+        }
+        if enabled {
+            list.push((order, entry.file_name().to_string_lossy().into_owned()));
+        }
+    }
+    list.sort();
+    list
+}
+
+/// Los ids que de verdad se aplican: los [`MAX_ACTIVE`] más recientes de los activados.
+fn active_ids(root: &Path) -> std::collections::HashSet<String> {
+    let list = enabled_oldest_first(root);
+    let skip = list.len().saturating_sub(MAX_ACTIVE);
+    list.into_iter().skip(skip).map(|(_, id)| id).collect()
+}
+
+/// Si hay más de [`MAX_ACTIVE`] shaders activados, apaga los más antiguos. Devuelve los que apagó.
+pub fn enforce_limit(root: &Path) -> Vec<String> {
+    let list = enabled_oldest_first(root);
+    let extra = list.len().saturating_sub(MAX_ACTIVE);
+    let mut disabled = Vec::new();
+    for (_, id) in list.into_iter().take(extra) {
+        let manifest = root.join("mods").join(&id).join("mod.ini");
+        if let Ok(text) = fs::read_to_string(&manifest) {
+            if fs::write(&manifest, set_manifest_key(&text, "enabled", "0")).is_ok() {
+                disabled.push(id);
+            }
+        }
+    }
+    disabled
+}
+
+/// Enables or disables a mod from inside the game. Only the manifest and the in-game menu are
+/// touched. Al activar uno se apunta cuándo, y si ya había [`MAX_ACTIVE`] se apaga el más antiguo.
+pub fn set_enabled(root: &Path, id: &str, enabled: bool) -> bool {
+    let manifest = root.join("mods").join(id).join("mod.ini");
+    let Ok(text) = fs::read_to_string(&manifest) else { return false };
+    let mut out = set_manifest_key(&text, "enabled", if enabled { "1" } else { "0" });
+    if enabled {
+        let newest = fs::read_dir(root.join("mods"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| fs::read_to_string(entry.path().join("mod.ini")).ok())
+            .flat_map(|text| manifest_pairs(&text).filter(|(k, _)| k == "order").filter_map(|(_, v)| v.parse::<u64>().ok()).collect::<Vec<_>>())
+            .max()
+            .unwrap_or(0);
+        out = set_manifest_key(&out, "order", &(newest + 1).to_string());
     }
     if fs::write(&manifest, out).is_err() {
         return false;
+    }
+    if enabled {
+        for off in enforce_limit(root) {
+            eprintln!("[shaders] limite de {MAX_ACTIVE}: se apaga {off}");
+        }
     }
     refresh_menu(root);
     true
@@ -298,7 +577,7 @@ pub fn set_enabled(root: &Path, id: &str, enabled: bool) -> bool {
 /// Rewrites `mods/menu.txt` from the manifests, so the in-game list reflects a live toggle.
 pub fn refresh_menu(root: &Path) {
     let mods_dir = root.join("mods");
-    let english = is_english(root);
+    let lang = game_language(root);
     let Ok(entries) = fs::read_dir(&mods_dir) else { return };
     let mut mods = Vec::new();
     for entry in entries.flatten() {
@@ -310,7 +589,7 @@ pub fn refresh_menu(root: &Path) {
         if !manifest.is_file() {
             continue;
         }
-        let (name, enabled) = parse_manifest(&manifest, english);
+        let (name, enabled) = parse_manifest(&manifest, lang);
         mods.push((entry.file_name().to_string_lossy().into_owned(), name, enabled));
     }
     mods.sort();
@@ -332,8 +611,12 @@ pub fn gb_settings(root: &Path) -> Option<GbSettings> {
     }
     let mods_dir = root.join("mods");
     let entries = fs::read_dir(&mods_dir).ok()?;
+    let allowed = active_ids(root);
     for entry in entries.flatten() {
         let path = entry.path();
+        if !allowed.contains(&entry.file_name().to_string_lossy().into_owned()) {
+            continue;
+        }
         if !path.is_dir() {
             continue;
         }
@@ -378,45 +661,33 @@ pub fn is_enabled(root: &Path, id: &str) -> bool {
     if !master_enabled(root) {
         return false;
     }
-    parse_manifest(&root.join("mods").join(id).join("mod.ini"), false).1
+    parse_manifest(&root.join("mods").join(id).join("mod.ini"), Lang::Es).1
 }
 
 
-/// Reads the optional lo-fi audio settings of an enabled Game Boy mod.
+/// Lee los ajustes de sonido de los shaders activos: el lo-fi de la Game Boy (`audio=gb`) y la cinta
+/// VHS (`audio=vhs`). Se pueden combinar si hay dos activos.
 pub fn gb_audio_settings(root: &Path) -> Option<GbAudioSettings> {
     if !master_enabled(root) {
         return None;
     }
-    let mods_dir = root.join("mods");
-    let entries = fs::read_dir(&mods_dir).ok()?;
+    let entries = fs::read_dir(root.join("mods")).ok()?;
+    let allowed = active_ids(root);
+    let mut result = GbAudioSettings::default();
+    let mut any = false;
     for entry in entries.flatten() {
         let path = entry.path();
-        if !path.is_dir() {
+        if !allowed.contains(&entry.file_name().to_string_lossy().into_owned()) || !path.is_dir() {
             continue;
         }
-        let manifest = path.join("mod.ini");
-        if !manifest.is_file() {
-            continue;
-        }
-        let text = fs::read_to_string(&manifest).ok()?;
+        let Ok(text) = fs::read_to_string(path.join("mod.ini")) else { continue };
         let mut enabled = true;
-        let mut audio = false;
+        let mut audio = String::new();
         let mut settings = GbAudioSettings::default();
-        for line in text.lines() {
-            let line = line.trim();
-            if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
-                continue;
-            }
-            let Some((key, value)) = line.split_once('=') else { continue };
-            let key = key.trim().to_ascii_lowercase();
-            let value = value.trim();
+        for (key, value) in manifest_pairs(&text) {
             match key.as_str() {
-                "enabled" => {
-                    enabled = !matches!(value.to_ascii_lowercase().as_str(), "0" | "false" | "no" | "off")
-                },
-                "audio" => {
-                    audio = matches!(value.to_ascii_lowercase().as_str(), "gb" | "gameboy" | "game boy" | "1" | "on" | "yes")
-                },
+                "enabled" => enabled = !matches!(value.to_ascii_lowercase().as_str(), "0" | "false" | "no" | "off"),
+                "audio" => audio = value.to_ascii_lowercase(),
                 "audio_bits" => {
                     if let Ok(bits) = value.parse::<u32>() {
                         settings.bits = bits;
@@ -427,25 +698,40 @@ pub fn gb_audio_settings(root: &Path) -> Option<GbAudioSettings> {
                         settings.sample_rate = rate;
                     }
                 },
-                "audio_mono" => {
-                    settings.mono = !matches!(value.to_ascii_lowercase().as_str(), "0" | "false" | "no" | "off")
-                },
+                "audio_mono" => settings.mono = !matches!(value.to_ascii_lowercase().as_str(), "0" | "false" | "no" | "off"),
+                "audio_vhs" => settings.vhs = parse_f32(&value, settings.vhs),
                 _ => (),
             }
         }
-        if enabled && audio {
-            eprintln!("[gb-audio] configuracion encontrada en {}", path.display());
-            return Some(settings);
+        if !enabled {
+            continue;
+        }
+        match audio.as_str() {
+            "gb" | "gameboy" | "game boy" | "1" | "on" | "yes" => {
+                eprintln!("[gb-audio] configuracion encontrada en {}", path.display());
+                result.bits = settings.bits;
+                result.sample_rate = settings.sample_rate;
+                result.mono = settings.mono;
+                result.lofi = true;
+                any = true;
+            },
+            "vhs" => {
+                eprintln!("[vhs-audio] configuracion encontrada en {}", path.display());
+                result.vhs = if settings.vhs > 0.0 { settings.vhs } else { 1.0 };
+                any = true;
+            },
+            _ => (),
         }
     }
-    None
+    any.then_some(result)
 }
 
 
-fn parse_manifest(path: &Path, english: bool) -> (String, bool) {
+fn parse_manifest(path: &Path, lang: Lang) -> (String, bool) {
     let text = fs::read_to_string(path).unwrap_or_default();
     let mut name = None;
     let mut name_en = None;
+    let mut name_pt = None;
     let mut enabled = true;
     for line in text.lines() {
         let line = line.trim();
@@ -456,13 +742,18 @@ fn parse_manifest(path: &Path, english: bool) -> (String, bool) {
         match key.trim().to_ascii_lowercase().as_str() {
             "name" => name = Some(value.trim().to_string()),
             "name_en" => name_en = Some(value.trim().to_string()),
+            "name_pt" => name_pt = Some(value.trim().to_string()),
             "enabled" => {
                 enabled = !matches!(value.trim().to_ascii_lowercase().as_str(), "0" | "false" | "no" | "off")
             },
             _ => (),
         }
     }
-    let name = if english { name_en.filter(|n| !n.is_empty()).or(name) } else { name };
+    let name = match lang {
+        Lang::En => name_en.filter(|n| !n.is_empty()).or(name),
+        Lang::Pt => name_pt.filter(|n| !n.is_empty()).or(name),
+        Lang::Es => name,
+    };
     (
         name.unwrap_or_else(|| {
             path.parent()
@@ -510,7 +801,7 @@ mod tests {
     }
 
     #[test]
-    fn every_builtin_has_english_texts() {
+    fn every_builtin_has_english_and_portuguese_texts() {
         for (id, text) in BUILTIN {
             let keys: Vec<_> = manifest_pairs(text).map(|(k, v)| (k, v)).collect();
             for key in BACKFILL_KEYS {
@@ -527,12 +818,13 @@ mod tests {
         let manifest = dir.join("mod.ini");
         // Un manifiesto viejo: con el interruptor cambiado por el jugador y sin textos en inglés.
         fs::write(&manifest, "name=Sepia\nenabled=1\nsepia=0.5\n").unwrap();
-        let builtin = "name=Sepia\nenabled=0\nname_en=Sepia EN\ndescription_en=Tints it\nsepia=0.9\n";
+        let builtin = "name=Sepia\nenabled=0\nname_en=Sepia EN\ndescription_en=Tints it\nname_pt=Sépia PT\ndescription_pt=Tinge\nsepia=0.9\n";
         backfill_manifest(&manifest, builtin);
         let text = fs::read_to_string(&manifest).unwrap();
         assert!(text.contains("enabled=1"), "no debe pisar el interruptor: {text}");
         assert!(text.contains("sepia=0.5"), "no debe pisar los ajustes: {text}");
         assert!(text.contains("name_en=Sepia EN") && text.contains("description_en=Tints it"), "{text}");
+        assert!(text.contains("name_pt=Sépia PT") && text.contains("description_pt=Tinge"), "{text}");
         // Una segunda pasada no duplica nada.
         backfill_manifest(&manifest, builtin);
         assert_eq!(fs::read_to_string(&manifest).unwrap(), text);
@@ -545,13 +837,16 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("mods/lcd")).unwrap();
         fs::create_dir_all(dir.join("data/text")).unwrap();
-        fs::write(dir.join("mods/lcd/mod.ini"), "name=Rejilla LCD\nname_en=LCD grid\nenabled=0\n").unwrap();
+        fs::write(dir.join("mods/lcd/mod.ini"), "name=Rejilla LCD\nname_en=LCD grid\nname_pt=Grade LCD\nenabled=0\n").unwrap();
         fs::write(dir.join("data/text/config.ini"), " 1").unwrap();
-        assert!(is_english(&dir));
-        assert_eq!(parse_manifest(&dir.join("mods/lcd/mod.ini"), true).0, "LCD grid");
-        assert_eq!(parse_manifest(&dir.join("mods/lcd/mod.ini"), false).0, "Rejilla LCD");
+        assert_eq!(game_language(&dir), Lang::En);
+        assert_eq!(parse_manifest(&dir.join("mods/lcd/mod.ini"), Lang::En).0, "LCD grid");
+        assert_eq!(parse_manifest(&dir.join("mods/lcd/mod.ini"), Lang::Es).0, "Rejilla LCD");
+        assert_eq!(parse_manifest(&dir.join("mods/lcd/mod.ini"), Lang::Pt).0, "Grade LCD");
+        fs::write(dir.join("data/text/config.ini"), " 2").unwrap();
+        assert_eq!(game_language(&dir), Lang::Pt);
         fs::write(dir.join("data/text/config.ini"), " 0").unwrap();
-        assert!(!is_english(&dir));
+        assert_eq!(game_language(&dir), Lang::Es);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -573,5 +868,144 @@ mod tests {
         assert_eq!(merged.grid, 0.5);
         assert_eq!(merged.sepia, 0.9);
         assert!((merged.brightness - 1.32).abs() < 1e-5);
+    }
+
+    fn temp_mods(name: &str, ids: &[&str]) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("reloaded-limit-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        for id in ids {
+            fs::create_dir_all(dir.join("mods").join(id)).unwrap();
+            fs::write(dir.join("mods").join(id).join("mod.ini"), "name=X\nenabled=0\neffect=fx\ninvert=1\n").unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn enabling_a_third_shader_turns_off_the_oldest() {
+        let dir = temp_mods("third", &["a", "b", "c", "d"]);
+        assert!(set_enabled(&dir, "a", true));
+        assert!(set_enabled(&dir, "b", true));
+        assert!(is_enabled_manifest(&dir, "a") && is_enabled_manifest(&dir, "b"));
+        assert!(set_enabled(&dir, "c", true));
+        assert!(!is_enabled_manifest(&dir, "a"), "el mas antiguo se apaga");
+        assert!(is_enabled_manifest(&dir, "b") && is_enabled_manifest(&dir, "c"));
+        assert!(set_enabled(&dir, "d", true));
+        assert!(!is_enabled_manifest(&dir, "b"));
+        assert!(is_enabled_manifest(&dir, "c") && is_enabled_manifest(&dir, "d"));
+        // Apagar uno deja sitio sin tocar al otro.
+        assert!(set_enabled(&dir, "c", false));
+        assert!(set_enabled(&dir, "a", true));
+        assert!(is_enabled_manifest(&dir, "a") && is_enabled_manifest(&dir, "d") && !is_enabled_manifest(&dir, "c"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn is_enabled_manifest(dir: &Path, id: &str) -> bool {
+        parse_manifest(&dir.join("mods").join(id).join("mod.ini"), Lang::Es).1
+    }
+
+    #[test]
+    fn a_manifest_with_too_many_enabled_is_trimmed_to_the_limit() {
+        // Estado anterior al limite: cuatro activados y ninguno con `order`.
+        let dir = temp_mods("legacy", &["a", "b", "c", "d"]);
+        for id in ["a", "b", "c", "d"] {
+            let manifest = dir.join("mods").join(id).join("mod.ini");
+            let text = fs::read_to_string(&manifest).unwrap().replace("enabled=0", "enabled=1");
+            fs::write(&manifest, text).unwrap();
+        }
+        assert_eq!(active_ids(&dir).len(), MAX_ACTIVE);
+        let off = enforce_limit(&dir);
+        assert_eq!(off.len(), 2);
+        let on: Vec<_> = ["a", "b", "c", "d"].into_iter().filter(|id| is_enabled_manifest(&dir, id)).collect();
+        assert_eq!(on, vec!["c", "d"], "a igualdad quedan los ultimos por nombre");
+        assert!(enforce_limit(&dir).is_empty(), "una segunda pasada no cambia nada");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_the_allowed_shaders_reach_the_renderer() {
+        let dir = temp_mods("renderer", &["a", "b", "c"]);
+        fs::write(dir.join("mods/enabled.flag"), "1").unwrap();
+        for (id, order) in [("a", 1), ("b", 2), ("c", 3)] {
+            let manifest = dir.join("mods").join(id).join("mod.ini");
+            fs::write(&manifest, format!("name=X\nenabled=1\neffect=fx\norder={order}\ninvert=1\nposterize={}\n", 2 + order)).unwrap();
+        }
+        let merged = crt_settings(&dir).expect("hay efectos");
+        // a (el mas antiguo) no cuenta: el posterizado es el menor de b (4) y c (5).
+        assert_eq!(merged.posterize, 4.0);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn new_effect_keys_are_parsed() {
+        let s = settings_of("invert=1\nposterize=4\npixelate=3\ncontrast=0.4\nhue=0.5\ntemperature=-0.5\nedge=0.8\nsharpen=0.9\ntint=1\ntint_color=33ff55\ndither=1\nwobble=0.7");
+        assert_eq!((s.invert, s.posterize, s.pixelate, s.contrast), (1.0, 4.0, 3.0, 0.4));
+        assert_eq!((s.hue, s.temperature, s.edge, s.sharpen, s.dither, s.wobble), (0.5, -0.5, 0.8, 0.9, 1.0, 0.7));
+        assert!((s.tint_r - 0.2).abs() < 0.01 && (s.tint_g - 1.0).abs() < 0.01 && (s.tint_b - 1.0 / 3.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn merging_new_effects_combines_them_sensibly() {
+        let a = settings_of("contrast=0.3\ntemperature=0.8\nposterize=6\ntint=0.5\ntint_color=ff0000");
+        let b = settings_of("contrast=0.2\ntemperature=0.6\nposterize=4\ntint=1\ntint_color=00ff00");
+        let m = merge_effects(a, b);
+        assert!((m.contrast - 0.5).abs() < 1e-6);
+        assert_eq!(m.temperature, 1.0, "la temperatura no pasa de 1");
+        assert_eq!(m.posterize, 4.0, "gana el posterizado mas fuerte");
+        assert_eq!((m.tint_r, m.tint_g), (0.0, 1.0), "el color es el del monocromo mas fuerte");
+        assert_eq!(merge_effects(settings_of("posterize=0"), settings_of("posterize=5")).posterize, 5.0);
+    }
+
+    #[test]
+    fn scale_filters_and_new_keys_are_parsed() {
+        assert_eq!(settings_of("filter=scale4x").filter, 4.0);
+        let s = settings_of("duo=1\nduo_dark=000000\nduo_light=ff8000\nhalftone=1\nemboss=0.5\ninterlace=0.4\nbleed=1\nglitch=0.8\nwave=0.7\nsolarize=0.5\ngamma=0.6\nswap=2\nheatmap=1\ntilt=1");
+        assert_eq!((s.duo, s.halftone, s.emboss, s.interlace, s.bleed, s.glitch), (1.0, 1.0, 0.5, 0.4, 1.0, 0.8));
+        assert_eq!((s.wave, s.solarize, s.gamma, s.swap, s.heatmap, s.tilt), (0.7, 0.5, 0.6, 2.0, 1.0, 1.0));
+        assert!((s.light_r - 1.0).abs() < 1e-6 && (s.light_g - 128.0 / 255.0).abs() < 1e-6 && s.light_b == 0.0);
+    }
+
+    #[test]
+    fn merging_the_new_effects_keeps_the_strongest() {
+        let a = settings_of("duo=0.5\nduo_light=ff0000\ngamma=0.3\nswap=1\nglitch=0.2");
+        let b = settings_of("duo=1\nduo_light=00ff00\ngamma=0.4\nglitch=0.7");
+        let m = merge_effects(a, b);
+        assert_eq!((m.light_r, m.light_g), (0.0, 1.0));
+        assert!((m.gamma - 0.7).abs() < 1e-6);
+        assert_eq!(m.swap, 1.0, "si el segundo no cambia canales se queda el primero");
+        assert_eq!(m.glitch, 0.7);
+    }
+
+    #[test]
+    fn a_newer_builtin_manifest_replaces_the_installed_one_but_keeps_the_switch() {
+        let dir = std::env::temp_dir().join(format!("reloaded-rev-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let manifest = dir.join("mod.ini");
+        fs::write(&manifest, "name=VHS\nenabled=1\norder=7\nwobble=0.9\n").unwrap();
+        refresh_manifest(&manifest, "name=VHS\nenabled=0\nrev=2\nvhs=1.0\n");
+        let text = fs::read_to_string(&manifest).unwrap();
+        assert!(text.contains("vhs=1.0") && !text.contains("wobble"), "{text}");
+        assert!(text.contains("enabled=1") && text.contains("order=7"), "se conserva el interruptor: {text}");
+        // Con la misma revision no se toca nada.
+        fs::write(&manifest, "name=VHS\nenabled=1\nrev=2\nvhs=0.5\n").unwrap();
+        refresh_manifest(&manifest, "name=VHS\nenabled=0\nrev=2\nvhs=1.0\n");
+        assert!(fs::read_to_string(&manifest).unwrap().contains("vhs=0.5"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn audio_settings_combine_game_boy_and_vhs() {
+        let dir = temp_mods("audio", &["a", "b"]);
+        fs::write(dir.join("mods/enabled.flag"), "1").unwrap();
+        fs::write(dir.join("mods/a/mod.ini"), "name=A\nenabled=1\norder=1\naudio=gb\naudio_bits=8\n").unwrap();
+        fs::write(dir.join("mods/b/mod.ini"), "name=B\nenabled=1\norder=2\naudio=vhs\n").unwrap();
+        let both = gb_audio_settings(&dir).expect("hay audio");
+        assert!(both.lofi && both.bits == 8 && both.vhs == 1.0);
+        fs::write(dir.join("mods/a/mod.ini"), "name=A\nenabled=0\naudio=gb\n").unwrap();
+        let only_vhs = gb_audio_settings(&dir).expect("hay audio");
+        assert!(!only_vhs.lofi && only_vhs.vhs == 1.0);
+        fs::write(dir.join("mods/b/mod.ini"), "name=B\nenabled=0\naudio=vhs\n").unwrap();
+        assert!(gb_audio_settings(&dir).is_none());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

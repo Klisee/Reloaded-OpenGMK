@@ -1,4 +1,4 @@
-use super::{GbAudioParams, SoundParams};
+use super::{vhs::VhsTape, GbAudioParams, SoundParams};
 use std::sync::{
     atomic::{AtomicU32, Ordering},
     mpsc::{self, Receiver, Sender},
@@ -21,6 +21,7 @@ pub struct Mixer {
     lofi_phase: f64,
     lofi_held: Vec<f32>,
     lofi_lowpass: Vec<f32>,
+    vhs: VhsTape,
 }
 
 enum Command {
@@ -73,6 +74,7 @@ impl Mixer {
                 lofi_phase: 0.0,
                 lofi_held: Vec::new(),
                 lofi_lowpass: Vec::new(),
+                vhs: VhsTape::new(),
             },
             MixerHandle(sender),
         )
@@ -165,6 +167,11 @@ impl Source for Mixer {
         });
 
         self.apply_gb_audio(buffer);
+        // Sonido de cinta VHS (shader VHS): sobre todo lo que suene, MIDI incluido.
+        let vhs = self.gb_audio.vhs_strength();
+        if vhs > 0.0 {
+            self.vhs.process(buffer, self.channels.get() as usize, self.sample_rate.get() as f32, vhs);
+        }
         // Servidor web: el navegador escucha lo mismo que la ventana. Va aquí, con el búfer ya
         // mezclado y el filtro GB aplicado, para que suene exactamente igual.
         //
