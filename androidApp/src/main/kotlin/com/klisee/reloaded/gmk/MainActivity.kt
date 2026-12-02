@@ -40,9 +40,19 @@ class MainActivity : ComponentActivity() {
         return names
     }
 
+    override fun onDestroy() {
+        GameRepository(filesDir).log("MainActivity destruida (por cambio de configuración=$isChangingConfigurations, terminando=$isFinishing)")
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         LegacyMigration.migrate(this, filesDir)
+        // El log de importación también va a logcat: sin esto los problemas de selección de archivos
+        // solo se podían ver abriendo la pantalla de logs de la propia app.
+        val boot = GameRepository(filesDir)
+        boot.mirrorLogTo { line -> android.util.Log.i("ReloadedImport", line) }
+        boot.log("MainActivity creada (recreada=${savedInstanceState != null}, pid=${android.os.Process.myPid()})")
         enableEdgeToEdge()
         setContent {
             val gameRepository = remember { GameRepository(filesDir) }
@@ -104,6 +114,9 @@ class MainActivity : ComponentActivity() {
             val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 val callback = pending
                 pending = null
+                // Si el callback es nulo, el resultado llegó a una actividad nueva y la importación
+                // no arrancará: es lo que se ve como «elegí el zip y no pasó nada».
+                gameRepository.log("Selector: resultado recibido (archivo=${uri != null}, callback=${callback != null})")
                 if (uri == null) {
                     callback?.invoke(null)
                     return@rememberLauncherForActivityResult
@@ -148,6 +161,7 @@ class MainActivity : ComponentActivity() {
                 fontFamily = fontFamily,
                 onPickZip = { callback ->
                     pending = callback
+                    gameRepository.log("Selector: abriendo el selector de archivos")
                     // Algunos gestores de archivos anuncian el zip con MIME propio; con varios
                     // tipos el selector deja elegirlo en más dispositivos.
                     picker.launch(

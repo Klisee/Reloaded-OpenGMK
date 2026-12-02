@@ -291,6 +291,11 @@ class GameRepository(
         ImportLog(logFile).line(message)
     }
 
+    /** Hace que el log de importación también salga por otro canal (logcat en Android). */
+    fun mirrorLogTo(sink: ((String) -> Unit)?) {
+        ImportLog.mirror = sink
+    }
+
     suspend fun importZip(
         zip: File,
         onProgress: (Int) -> Unit = {},
@@ -732,8 +737,25 @@ class GameRepository(
         val byName = LinkedHashMap<String, ZipItem>()
         var backslashes = 0
         var zeroSized = 0
-        for (entry in entries) {
-            val raw = entry.name
+        // Con ISO-8859-1 cada carácter de entry.name es un byte del nombre original: se decodifica
+        // aquí, entrada por entrada, en vez de dejar que cada versión de Android lo interprete.
+        //
+        // Las entradas con la marca UTF-8 ya vienen decodificadas, también al abrir el zip como
+        // ISO-8859-1. Para distinguirlas de los bytes en bruto se lee el directorio una segunda vez
+        // con otra página de códigos: un nombre idéntico en las dos lecturas es ASCII o UTF-8 marcado
+        // (se deja tal cual) y uno distinto son bytes sin interpretar (se decodifican a mano).
+        val reference = if (charset == Charsets.ISO_8859_1) {
+            runCatching { readZipEntries(zip, legacyNameCharset) }.getOrNull()?.takeIf { it.size == entries.size }
+        } else {
+            null
+        }
+        var legacyNames = 0
+        for ((index, entry) in entries.withIndex()) {
+            val raw = when {
+                reference == null -> entry.name
+                reference[index].name == entry.name -> entry.name
+                else -> decodeEntryName(entry.name) { legacyNames++ }
+            }
             val normalized = normalizeEntryName(raw)
             if (normalized == null) {
                 skipped += raw.take(120)
@@ -759,6 +781,9 @@ class GameRepository(
             // Clave sin distinguir mayúsculas: el juego viene de Windows y su sistema de archivos
             // tampoco las distingue. Así un zip con "Data/A.txt" y "data/a.txt" no crea dos carpetas.
             if (byName.put(normalized.lowercase(Locale.ROOT), item) != null) duplicates += normalized
+        }
+        if (legacyNames > 0) {
+            say("$legacyNames nombres sin marca UTF-8; se leen como ${legacyNameCharset.name()}.")
         }
         if (backslashes > 0) say("Normalizadas $backslashes rutas con barra invertida.")
         if (zeroSized > 0) say("$zeroSized entradas no declaran tamaño; se aceptarán al leerlas.")
@@ -816,14 +841,18 @@ class GameRepository(
     }
 
     /**
-     * Lee el directorio central probando UTF-8 y luego las páginas de códigos que usan los ZIP
-     * antiguos sin la marca UTF-8. Devuelve también el charset que funcionó, para extraer con él.
+     * Lee el directorio central. Lo normal es abrirlo como ISO-8859-1, que conserva cada byte del
+     * nombre sin perder nada, y decodificar los nombres a mano (ver [decodeEntryName]). Abrirlo como
+     * UTF-8 depende de la versión de Android: unas lanzan MALFORMED[1] y otras sustituyen los bytes
+     * inválidos por U+FFFD, y entonces la entrada ya no se puede volver a localizar al extraerla.
+     * Si eso fallara, se prueban las páginas de códigos de los ZIP antiguos. Devuelve también el
+     * charset que funcionó, para extraer con él.
      */
     private fun readEntries(zip: File, say: (String) -> Unit): Pair<List<ZipEntry>, Charset?> {
         var firstError: Throwable? = null
         // Cp437 es el nombre de Java; Android solo expone algunas páginas de código (IBM437) y,
         // si no hay ninguna, ISO-8859-1 al menos conserva los bytes altos sin romper la lectura.
-        for (charsetName in listOf(null, "Cp437", "IBM437", "Cp850", "IBM850", "windows-1252", "ISO-8859-1")) {
+        for (charsetName in listOf("ISO-8859-1", null, "Cp850", "IBM850", "Cp437", "IBM437", "windows-1252")) {
             val charset = charsetName?.let { name ->
                 try {
                     Charset.forName(name)
@@ -834,8 +863,8 @@ class GameRepository(
             } ?: if (charsetName == null) null else continue
             try {
                 val entries = readZipEntries(zip, charset)
-                if (charset != null) {
-                    say("Cabecera no UTF-8 (${firstError?.message}); nombres leídos como $charset.")
+                if (charset != null && charset != Charsets.ISO_8859_1) {
+                    say("No pude leer los nombres en bruto (${firstError?.message}); se leen como $charset.")
                 }
                 return entries to charset
             } catch (error: ZipException) {
@@ -854,6 +883,32 @@ class GameRepository(
             "No pude leer el zip: ${firstError?.javaClass?.simpleName}: ${firstError?.message}. " +
                 "Puede estar dañado o incompleto; vuelve a descargarlo.",
         )
+    }
+
+    /** Página de códigos de los zips antiguos sin marca UTF-8 (Windows en español usa CP850). */
+    private val legacyNameCharset: Charset by lazy {
+        listOf("Cp850", "IBM850", "Cp437", "IBM437").firstNotNullOfOrNull { name ->
+            runCatching { Charset.forName(name) }.getOrNull()
+        } ?: Charsets.ISO_8859_1
+    }
+
+    /**
+     * Recupera el nombre original de una entrada leída como ISO-8859-1: si sus bytes son UTF-8
+     * válido se decodifica como UTF-8 y, si no, con la página de códigos antigua.
+     */
+    private fun decodeEntryName(latin1: String, onLegacy: () -> Unit): String {
+        if (latin1.all { it.code < 0x80 }) return latin1
+        val bytes = latin1.toByteArray(Charsets.ISO_8859_1)
+        val utf8 = runCatching {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(bytes))
+                .toString()
+        }.getOrNull()
+        if (utf8 != null) return utf8
+        onLegacy()
+        return String(bytes, legacyNameCharset)
     }
 
     private fun normalizeEntryName(raw: String): String? {

@@ -310,9 +310,10 @@ class ImportZipTest {
         val result = import(repo, zip, logs)
         assertTrue(result.isSuccess, "${result.exceptionOrNull()}")
         assertTrue(File(repo.gameDir, "Reloaded.exe").isFile)
+        assertEquals("ok", File(repo.gameDir, "data/ñ/acento.txt").readText())
         assertTrue(
-            logs.any { it.contains("Cp437") || it.contains("IBM437") },
-            "debe avisar del charset: $logs",
+            logs.any { it.contains("sin marca UTF-8") },
+            "debe avisar de los nombres con codificación antigua: $logs",
         )
     }
 
@@ -332,7 +333,7 @@ class ImportZipTest {
         )
         buildZip(zip, entries, Charset.forName("Cp437"))
         val android = { file: File, charset: Charset? ->
-            if (charset == null) throw IllegalArgumentException("MALFORMED[1]")
+            if (charset == null || charset == Charsets.ISO_8859_1) throw IllegalArgumentException("MALFORMED[1]")
             java.util.zip.ZipFile(file, charset).use { it.entries().toList() }
         }
         val repo = GameRepository(File(root, "home"), android)
@@ -340,7 +341,50 @@ class ImportZipTest {
         val result = import(repo, zip, logs)
         assertTrue(result.isSuccess, "${result.exceptionOrNull()}")
         assertTrue(File(repo.gameDir, "Reloaded.exe").isFile)
-        assertTrue(logs.any { it.contains("MALFORMED") }, "debe contar por qué reintenta: $logs")
+        assertTrue(logs.any { it.contains("MALFORMED") }, "debe contar por qué cambia de lectura: $logs")
+    }
+
+    /**
+     * El caso del Poco con Android 14: el zip de la 1.9.3 trae nombres con acentos en CP850 sin
+     * marca UTF-8. Cada nombre debe quedar exacto, incluidas las mayúsculas acentuadas, que CP437
+     * no tiene.
+     */
+    @Test
+    fun conserva_los_nombres_con_acentos_de_un_zip_cp850() {
+        val root = tempDir("cp850")
+        val zip = File(root, "juego.zip")
+        val names = listOf(
+            "data/attack_pkmn/Lista de DTs Específicas.txt",
+            "data/ÍñigoÁÉÓÚ.txt",
+            "data/canción ü ¿qué?.txt",
+        )
+        val entries = listOf("Reloaded.exe" to "exe".toByteArray()) +
+            names.mapIndexed { index, name -> name to "contenido$index".toByteArray() }
+        buildZip(zip, entries, Charset.forName("Cp850"))
+        val repo = GameRepository(File(root, "home"))
+        val result = import(repo, zip, mutableListOf())
+        assertTrue(result.isSuccess, "${result.exceptionOrNull()}")
+        names.forEachIndexed { index, name ->
+            assertEquals("contenido$index", File(repo.gameDir, name).readText(), "falta o difiere: $name")
+        }
+    }
+
+    /** Un zip con nombres UTF-8 válidos no debe pasar por la página de códigos antigua. */
+    @Test
+    fun los_nombres_utf8_no_se_leen_como_cp850() {
+        val root = tempDir("utf8-names")
+        val zip = File(root, "juego.zip")
+        val entries = listOf(
+            "Reloaded.exe" to "exe".toByteArray(),
+            "data/Específicas ñandú.txt" to "utf8".toByteArray(),
+        )
+        buildZip(zip, entries)
+        val repo = GameRepository(File(root, "home"))
+        val logs = mutableListOf<String>()
+        val result = import(repo, zip, logs)
+        assertTrue(result.isSuccess, "${result.exceptionOrNull()}")
+        assertEquals("utf8", File(repo.gameDir, "data/Específicas ñandú.txt").readText())
+        assertTrue(logs.none { it.contains("sin marca UTF-8") }, "no debía usar la página antigua: $logs")
     }
 
     @Test
