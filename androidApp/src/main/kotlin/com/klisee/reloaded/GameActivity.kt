@@ -65,12 +65,11 @@ class GameActivity : NativeActivity() {
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS -> {
-                // Permanent loss: release the request, then retry when the other app stops.
-                nativeAudioFocus(true)
-                abandonAudioFocus()
-                focusRetries = 0
-                mainHandler.removeCallbacks(focusRetry)
-                mainHandler.postDelayed(focusRetry, 1000)
+                // Another app (music, video) took the focus for good. The game keeps playing
+                // alongside it instead of going silent: it would never be told to resume, and
+                // stealing the focus back would cut the other app. Only calls and notifications
+                // (transient losses) pause the game.
+                nativeAudioFocus(false)
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> nativeAudioFocus(true)
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> nativeAudioFocus(false)

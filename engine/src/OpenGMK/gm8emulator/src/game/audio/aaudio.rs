@@ -151,6 +151,7 @@ unsafe fn create_stream(sample_rate: i32, channel_count: i32) -> Result<*mut c_v
     AAudioStreamBuilder_setSampleRate(builder, sample_rate);
     AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
     AAudioStreamBuilder_setDataCallback(builder, data_callback, std::ptr::null_mut());
+    AAudioStreamBuilder_setErrorCallback(builder, error_callback, std::ptr::null_mut());
     let mut stream: *mut c_void = std::ptr::null_mut();
     let result = AAudioStreamBuilder_openStream(builder, &mut stream);
     AAudioStreamBuilder_delete(builder);
@@ -170,6 +171,11 @@ extern "C" {
         callback: extern "C" fn(*mut c_void, *mut c_void, *mut c_void, i32) -> i32,
         user_data: *mut c_void,
     );
+    fn AAudioStreamBuilder_setErrorCallback(
+        builder: *mut c_void,
+        callback: extern "C" fn(*mut c_void, *mut c_void, i32),
+        user_data: *mut c_void,
+    );
     fn AAudioStreamBuilder_openStream(builder: *mut c_void, stream: *mut *mut c_void) -> i32;
     fn AAudioStreamBuilder_delete(builder: *mut c_void) -> i32;
     fn AAudioStream_requestStart(stream: *mut c_void) -> i32;
@@ -179,6 +185,47 @@ extern "C" {
     fn AAudioStream_getSampleRate(stream: *mut c_void) -> i32;
     fn AAudioStream_getState(stream: *mut c_void) -> i32;
     fn AAudioStream_close(stream: *mut c_void) -> i32;
+}
+
+/// Whether a recovery thread is already rebuilding the stream.
+static RECOVERING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// AAudio calls this when the stream dies under us: headphones plugged or unplugged, Bluetooth
+/// connecting, or the route changing. The stream stops asking for samples for good, so it has to
+/// be replaced. Closing a stream from inside its own error callback can deadlock, so the work is
+/// done on another thread.
+extern "C" fn error_callback(stream: *mut c_void, _user_data: *mut c_void, error: i32) {
+    eprintln!("[aaudio] error en la salida ({}), reconstruyendo", error);
+    let stream = stream as usize;
+    if RECOVERING.swap(true, Ordering::SeqCst) {
+        return
+    }
+    std::thread::spawn(move || {
+        // Only replace the stream that failed: a newer one may already be in place.
+        if STREAM.compare_exchange(stream, 0, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
+            unsafe { AAudioStream_close(stream as *mut c_void); }
+            // The new route can take a moment to be ready.
+            for attempt in 0..8 {
+                match unsafe { reopen_stream() } {
+                    Ok(()) => {
+                        eprintln!("[aaudio] salida reconstruida");
+                        // If the game was paused meanwhile, keep it paused.
+                        let paused = PAUSED.lock().map(|s| s.applied).unwrap_or(false);
+                        if paused {
+                            let s = STREAM.load(Ordering::Relaxed) as *mut c_void;
+                            if !s.is_null() { unsafe { AAudioStream_requestPause(s); } }
+                        }
+                        break;
+                    },
+                    Err(e) => {
+                        eprintln!("[aaudio] intento {} de reconstruir fallo: {}", attempt + 1, e);
+                        std::thread::sleep(std::time::Duration::from_millis(300));
+                    },
+                }
+            }
+        }
+        RECOVERING.store(false, Ordering::SeqCst);
+    });
 }
 
 /// Set once the mixer has produced something audible. The launcher waits for this before handing the
