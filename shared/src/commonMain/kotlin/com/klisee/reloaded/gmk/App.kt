@@ -4463,45 +4463,6 @@ private fun FpsModeCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LogsScreen(repo: GameStore, revision: Int, onSettings: () -> Unit, onShare: ((String) -> Unit)?) {
-    var text by remember { mutableStateOf(tr("Cargando…", "Loading…", "Carregando…")) }
-    var nonce by remember { mutableStateOf(0) }
-
-    LaunchedEffect(revision, nonce) {
-        text = withContext(Dispatchers.IO) { readLog(repo) }
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                colors = reloadedTopBarColors(),
-                title = { Text("Logs") },
-                actions = {
-                    IconButton(onClick = { nonce++ }) { Icon(Icons.Filled.Refresh, tr("Actualizar", "Refresh", "Atualizar")) }
-                    if (onShare != null) {
-                        IconButton(onClick = { onShare(text) }) { Icon(Icons.Filled.Share, tr("Compartir", "Share", "Compartilhar")) }
-                    }
-                    CircleIconButton(Icons.Filled.Settings, tr("Ajustes", "Settings", "Configurações"), onSettings)
-                    Spacer(Modifier.width(6.dp))
-                },
-            )
-        },
-        contentWindowInsets = WindowInsets(0.dp),
-    ) { padding ->
-        androidx.compose.foundation.text.selection.SelectionContainer {
-            Text(
-                text,
-                modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp).padding(bottom = BottomNavSpace).verticalScroll(rememberScrollState()),
-                fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 internal fun AboutScreen(appVersion: String, logo: Painter?, onOpenUrl: (String) -> Unit, onLicenses: () -> Unit, onBack: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Scaffold(
