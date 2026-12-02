@@ -316,6 +316,33 @@ class ImportZipTest {
         )
     }
 
+    /**
+     * Reproduce el error MALFORMED[1] de Android: allí un nombre que no es UTF-8 hace fallar al
+     * recorrer las entradas con IllegalArgumentException, no con ZipException como en la JVM de
+     * escritorio. La importación debe probar la siguiente codificación en vez de rendirse.
+     */
+    @Test
+    fun acepta_un_zip_cp437_cuando_android_lanza_malformed() {
+        val root = tempDir("malformed")
+        val zip = File(root, "juego.zip")
+        val entries = listOf(
+            "Pokémon Reloaded/Reloaded.exe" to "exe".toByteArray(),
+            "Pokémon Reloaded/data/config.ini" to "config".toByteArray(),
+            "Pokémon Reloaded/data/ñ/acento.txt" to "ok".toByteArray(),
+        )
+        buildZip(zip, entries, Charset.forName("Cp437"))
+        val android = { file: File, charset: Charset? ->
+            if (charset == null) throw IllegalArgumentException("MALFORMED[1]")
+            java.util.zip.ZipFile(file, charset).use { it.entries().toList() }
+        }
+        val repo = GameRepository(File(root, "home"), android)
+        val logs = mutableListOf<String>()
+        val result = import(repo, zip, logs)
+        assertTrue(result.isSuccess, "${result.exceptionOrNull()}")
+        assertTrue(File(repo.gameDir, "Reloaded.exe").isFile)
+        assertTrue(logs.any { it.contains("MALFORMED") }, "debe contar por qué reintenta: $logs")
+    }
+
     @Test
     fun normaliza_rutas_con_barra_invertida() {
         val root = tempDir("backslash")

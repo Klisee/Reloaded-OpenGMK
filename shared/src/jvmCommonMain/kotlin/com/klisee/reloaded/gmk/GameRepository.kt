@@ -17,7 +17,16 @@ import java.util.zip.ZipException
 import java.util.zip.ZipFile
 import kotlin.math.max
 
-class GameRepository(private val root: File) {
+class GameRepository(
+    private val root: File,
+    /**
+     * Lee el directorio central de un zip con el charset dado (`null` es UTF-8). Es un parámetro
+     * para poder probar el comportamiento de Android: allí un nombre que no es UTF-8 lanza
+     * `IllegalArgumentException: MALFORMED[1]` al recorrer las entradas, mientras que la JVM de
+     * escritorio lanza `ZipException` al abrir el archivo.
+     */
+    private val readZipEntries: (File, Charset?) -> List<ZipEntry> = ::readZipEntriesDefault,
+) {
 
     sealed interface Status {
         data object Missing : Status
@@ -668,14 +677,16 @@ class GameRepository(private val root: File) {
         if (charset != null) return ZipFile(file, charset)
         return try {
             ZipFile(file)
-        } catch (error: ZipException) {
+        } catch (error: Exception) {
+            if (error !is ZipException && error !is IllegalArgumentException) throw error
             if (looksEncrypted(file)) {
                 throw IOException("El zip está cifrado con contraseña; descomprímelo y vuelve a comprimirlo sin clave.", error)
             }
             say("Cabecera no UTF-8 (${error.message}); reintento con Cp437.")
             try {
                 ZipFile(file, Charset.forName("Cp437"))
-            } catch (second: ZipException) {
+            } catch (second: Exception) {
+                if (second !is ZipException && second !is IllegalArgumentException) throw second
                 if (looksEncrypted(file)) {
                     throw IOException("El zip está cifrado con contraseña; descomprímelo y vuelve a comprimirlo sin clave.", second)
                 }
@@ -822,16 +833,17 @@ class GameRepository(private val root: File) {
                 }
             } ?: if (charsetName == null) null else continue
             try {
-                val entries = if (charset == null) {
-                    ZipFile(zip).use { it.entries().toList() }
-                } else {
-                    ZipFile(zip, charset).use { it.entries().toList() }
-                }
+                val entries = readZipEntries(zip, charset)
                 if (charset != null) {
                     say("Cabecera no UTF-8 (${firstError?.message}); nombres leídos como $charset.")
                 }
                 return entries to charset
             } catch (error: ZipException) {
+                if (firstError == null) firstError = error
+            } catch (error: IllegalArgumentException) {
+                // Android lanza esto (MALFORMED[1]) en vez de ZipException cuando un nombre del zip
+                // no es UTF-8 válido: es el caso de los zips hechos con una página de códigos
+                // antigua. Se trata igual: probar la siguiente codificación.
                 if (firstError == null) firstError = error
             }
         }
@@ -1122,3 +1134,6 @@ class GameRepository(private val root: File) {
         else -> "$bytes B"
     }
 }
+
+private fun readZipEntriesDefault(zip: File, charset: Charset?): List<ZipEntry> =
+    (if (charset == null) ZipFile(zip) else ZipFile(zip, charset)).use { it.entries().toList() }
