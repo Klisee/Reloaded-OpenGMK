@@ -18,7 +18,7 @@ enum class TouchControls(val id: String, private val titleOf: () -> String) {
 enum class TouchDesign(val id: String, private val titleOf: () -> String) {
     /// Botones pixel art de siempre, con su joystick.
     CLASSIC("classic", { tr("Diseño Clásico", "Classic design", "Design Clássico") }),
-    /// Botones planos y translúcidos, con sprite en todos los botones, joystick y cruceta propios.
+    /// La misma distribución que el Clásico, con botones planos y translúcidos, sprite en todos y joystick y cruceta propios.
     TRANSPARENT("transparent", { tr("Diseño Transparente", "Transparent design", "Design Transparente") }),;
 
     val title: String get() = titleOf()

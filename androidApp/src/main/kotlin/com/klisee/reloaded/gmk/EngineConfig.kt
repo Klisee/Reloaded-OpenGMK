@@ -34,13 +34,12 @@ object EngineConfig {
         // Con los controles oficiales dibuja el juego: el launcher no pinta ninguno y enciende la
         // interfaz del propio juego. Son dos formas de jugar, no dos capas a la vez.
         val gameOverlay = settings.touchAppearance.controls == TouchControls.OFFICIAL
-        // El diseño Transparente es el overlay «new» del motor, con los sprites planos; el Clásico
-        // es el overlay «classic», con el pixel art de siempre.
+        // Los dos diseños tienen la misma distribución (la del overlay clásico del motor): solo cambian
+        // los sprites. El Transparente los trae planos y translúcidos.
         val transparent = settings.touchAppearance.design == TouchDesign.TRANSPARENT
         val touchStyle = when {
             gameOverlay -> "none"
             settings.touchStyle == "none" -> "none"
-            transparent -> "new"
             else -> "classic"
         }
         applyTouchSkin(root, assets, transparent)

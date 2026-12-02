@@ -2344,7 +2344,6 @@ impl RendererImpl {
             let mut drew_sprite = false;
             // D-pad mode of the Transparent design: the cross picture, or the one with the arm lit.
             if appearance.style == crate::touch_appearance::Style::Modern
-                && !classic
                 && touch_controls::move_mode() == touch_controls::MoveMode::Dpad
             {
                 let dirs = touch_controls::move_dirs();

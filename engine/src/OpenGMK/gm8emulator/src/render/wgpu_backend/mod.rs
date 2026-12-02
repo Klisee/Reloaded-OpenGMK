@@ -1720,8 +1720,9 @@ impl RendererImpl {
             let (cx, cy) = (jcx * ww, jcy * wh);
             let r = if classic { touch_controls::joystick_radius() } else { touch_controls::movement_radius() } * wh;
             let (ox, oy) = touch_controls::movement_offset();
-            // D-pad mode of the Transparent design: the cross picture, or the one with the arm lit.
-            let dpad_uv = if !classic && touch_controls::move_mode() == touch_controls::MoveMode::Dpad {
+            // D-pad mode with the Transparent skin: the cross picture, or the one with the arm lit. The classic
+            // skin has no such pictures, so it keeps its joystick.
+            let dpad_uv = if touch_controls::move_mode() == touch_controls::MoveMode::Dpad {
                 let dirs = touch_controls::move_dirs();
                 let lit = ["dpad-up", "dpad-down", "dpad-left", "dpad-right"]
                     .iter()

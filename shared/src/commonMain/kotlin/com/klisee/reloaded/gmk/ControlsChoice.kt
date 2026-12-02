@@ -95,9 +95,9 @@ fun ControlsChoiceCards(
                     kind = TouchControls.DEFAULT,
                     title = TouchDesign.TRANSPARENT.title,
                     body = tr(
-                        "Botones planos y translúcidos: todos con sprite, más joystick y cruceta propios.",
-                        "Flat, translucent buttons: every one with a sprite, plus their own joystick and D-pad.",
-                        "Botões planos e translúcidos: todos com sprite, mais joystick e direcional próprios.",
+                        "La misma distribución, con botones planos y translúcidos: todos con sprite, más joystick y cruceta propios.",
+                        "The same layout, with flat translucent buttons: every one with a sprite, plus their own joystick and D-pad.",
+                        "O mesmo layout, com botões planos e translúcidos: todos com sprite, mais joystick e direcional próprios.",
                     ),
                     selected = design == TouchDesign.TRANSPARENT,
                     onClick = { onDesign(TouchDesign.TRANSPARENT) },
@@ -367,30 +367,50 @@ private val FlatGlyph = Color(0xFFF2F2F5)
 private fun DrawScope.flat(x: Float, y: Float, size: Float) = box(x, y, size, size, FlatFill, size * 0.22f, 0.78f)
 
 private fun DrawScope.drawTransparentControls() {
-    // Joystick circular: base translúcida y palanca.
-    disc(270f, 630f, 185f, FlatFill, 0.62f)
-    disc(270f, 630f, 70f, Color(0xFF8A8D96), 0.9f)
+    // La misma distribución que el Clásico, con botones planos y translúcidos.
+    // Joystick circular.
+    disc(270f, 628f, 182f, FlatFill, 0.62f)
+    disc(270f, 628f, 64f, Color(0xFF8A8D96), 0.9f)
 
-    // Rombo de acciones: Z abajo, X a la derecha, C a la izquierda y V arriba.
-    flat(1690f, 700f, 140f); poly(FlatGlyph, 14f, 1720f, 730f, 1800f, 730f, 1720f, 800f, 1800f, 800f)
-    flat(1835f, 570f, 130f); seg(1862f, 597f, 1938f, 673f, FlatGlyph, 14f); seg(1938f, 597f, 1862f, 673f, FlatGlyph, 14f)
-    flat(1545f, 570f, 130f); poly(FlatGlyph, 14f, 1645f, 600f, 1580f, 600f, 1580f, 645f, 1645f, 645f)
-    flat(1690f, 440f, 140f); poly(FlatGlyph, 14f, 1720f, 470f, 1760f, 535f, 1800f, 470f)
+    // Botón del fantasma.
+    flat(525f, 612f, 140f)
+    poly(Color(0xFFE8362C), 12f, 553f, 650f, 590f, 668f, 600f, 686f)
+    poly(Color(0xFFE8362C), 12f, 637f, 650f, 610f, 668f, 600f, 686f)
+    poly(FlatGlyph, 7f, 548f, 700f, 568f, 722f, 585f, 704f, 600f, 722f, 615f, 704f, 632f, 722f, 652f, 700f)
 
-    // Atajos: salir, pausa y los de la fila de arriba.
-    flat(765f, 760f, 90f); poly(FlatGlyph, 8f, 812f, 790f, 790f, 790f, 790f, 830f, 812f, 830f)
-    flat(960f, 760f, 90f); box(985f, 782f, 10f, 46f, FlatGlyph, 3f); box(1015f, 782f, 10f, 46f, FlatGlyph, 3f)
+    // Salir y pausa.
+    flat(765f, 780f, 74f)
+    poly(FlatGlyph, 7f, 815f, 805f, 790f, 805f, 790f, 828f, 815f, 828f)
+    flat(955f, 805f, 88f)
+    box(985f, 825f, 10f, 44f, FlatGlyph, 3f)
+    box(1006f, 825f, 10f, 44f, FlatGlyph, 3f)
+
+    // Teléfono y huellas.
+    flat(1245f, 598f, 92f)
+    box(1272f, 614f, 38f, 60f, FlatGlyph, 6f)
+    flat(1248f, 762f, 86f)
+    box(1272f, 790f, 36f, 38f, FlatGlyph, 16f)
+    disc(1279f, 780f, 6f, FlatGlyph); disc(1292f, 776f, 6f, FlatGlyph); disc(1305f, 780f, 6f, FlatGlyph)
+
+    // Botones de acción: V arriba, C a la izquierda, X a la derecha y Z abajo.
+    flat(1690f, 440f, 125f); poly(FlatGlyph, 14f, 1722f, 475f, 1752f, 525f, 1782f, 475f)
+    flat(1535f, 575f, 118f); poly(FlatGlyph, 14f, 1625f, 605f, 1572f, 605f, 1572f, 640f, 1625f, 640f)
+    flat(1805f, 570f, 118f); seg(1835f, 598f, 1895f, 656f, FlatGlyph, 14f); seg(1895f, 598f, 1835f, 656f, FlatGlyph, 14f)
+    flat(1678f, 715f, 112f); poly(FlatGlyph, 14f, 1702f, 742f, 1762f, 742f, 1702f, 792f, 1762f, 792f)
+
+    // Atajos de arriba: PKM, O, M, E, chat, L y P.
     for (i in 0 until 7) {
         val left = 558f + i * 144f
         flat(left, 8f, 85f)
+        val cx = left + 42f
         when (i) {
-            0 -> { drawCircle(FlatGlyph, 20f, Offset(left + 42f, 50f), style = Stroke(6f)); disc(left + 42f, 50f, 6f, FlatGlyph) }
-            1 -> { box(left + 26f, 28f, 14f, 44f, FlatGlyph, 4f); box(left + 46f, 28f, 14f, 44f, FlatGlyph, 4f) }
-            2 -> { box(left + 20f, 28f, 46f, 44f, FlatGlyph, 5f); seg(left + 33f, 36f, left + 33f, 64f, FlatFill, 3f); seg(left + 53f, 36f, left + 53f, 64f, FlatFill, 3f) }
-            3 -> { box(left + 28f, 24f, 30f, 50f, FlatGlyph, 6f); disc(left + 43f, 62f, 3.5f, FlatFill) }
-            4 -> { box(left + 18f, 26f, 50f, 34f, FlatGlyph, 12f); for (d in -1..1) disc(left + 43f + d * 12f, 43f, 3.6f, FlatFill) }
-            5 -> { drawCircle(FlatGlyph, 15f, Offset(left + 38f, 46f), style = Stroke(6f)); seg(left + 49f, 57f, left + 64f, 72f, FlatGlyph, 7f) }
-            else -> { disc(left + 43f, 40f, 14f, FlatGlyph); box(left + 24f, 56f, 38f, 18f, FlatGlyph, 8f) }
+            0 -> { drawCircle(FlatGlyph, 20f, Offset(cx, 50f), style = Stroke(6f)); disc(cx, 50f, 6f, FlatGlyph) }
+            1 -> { box(cx - 17f, 30f, 11f, 40f, FlatGlyph, 3f); box(cx + 6f, 30f, 11f, 40f, FlatGlyph, 3f) }
+            2 -> { box(cx - 26f, 28f, 52f, 44f, FlatGlyph, 5f); seg(cx - 8f, 36f, cx - 8f, 64f, FlatFill, 3f); seg(cx + 8f, 36f, cx + 8f, 64f, FlatFill, 3f) }
+            3 -> { box(cx - 15f, 24f, 30f, 50f, FlatGlyph, 6f); disc(cx, 62f, 3.5f, FlatFill) }
+            4 -> { box(cx - 25f, 26f, 50f, 34f, FlatGlyph, 12f); for (d in -1..1) disc(cx + d * 12f, 43f, 3.6f, FlatFill) }
+            5 -> { drawCircle(FlatGlyph, 15f, Offset(cx - 4f, 46f), style = Stroke(6f)); seg(cx + 8f, 58f, cx + 24f, 74f, FlatGlyph, 7f) }
+            else -> { disc(cx, 40f, 14f, FlatGlyph); box(cx - 19f, 56f, 38f, 18f, FlatGlyph, 8f) }
         }
     }
 }
