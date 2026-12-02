@@ -13,6 +13,12 @@
 - Ajustes: todos los textos de la interfaz están traducidos al español, inglés y portugués. Ajustes se divide en grupos y submenús (Idioma con banderas, Apariencia, Gráficos) y Shaders se rediseña con categorías y filtros.
 - Nuevo tema PixelReloaded: morados de la app oficial, fuente Pixelify Sans, formas redondeadas e iconos de pixel art (Pixelarticons).
 - Acerca de: nueva pantalla de avisos y licencias con el texto completo de cada licencia dentro de la app (wgpu, OpenGMK, tipografías, iconos y las 212 dependencias de Rust). El README lleva la misma tabla.
+- Controles de Reloaded OpenGMK con dos diseños: Clásico (pixel art de siempre) y Transparente (botones planos y translúcidos, con sprite en todos los botones, joystick circular y cruceta). Misma distribución en los dos; se elige en Ajustes → Controles táctiles.
+- Controles con mando: la pantalla Controles dibuja el mando y lo mueve a la vez que el real. Se puede tocar un botón del dibujo para asignarlo, y si un botón ya estaba en otra acción se intercambian.
+- El launcher se maneja con mando: la cruceta y el stick mueven el foco, A elige y B vuelve atrás, con un anillo que marca el elemento seleccionado.
+- Logs rediseñados: abren en lo más reciente, con nivel por colores, resumen, filtros (Todo, Info+, Avisos, Errores) y botón de copiar.
+- Mis partidas: la cabecera y las tarjetas de ranura ya no se deforman en pantallas estrechas ni con ubicaciones largas.
+- Abrir el juego ya no pausa la música de otras apps.
 - Lo nuevo está traducido al inglés.
 - Reloaded Online ya no forma parte de Reloaded OpenGMK. En su lugar hay una tarjeta que lleva al Online de Zibelan: https://reloadedonline.duckdns.org/
 
